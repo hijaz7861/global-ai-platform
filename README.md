@@ -170,3 +170,8 @@ Remaining work includes broader role administration, production-validated signin
 ## Project ownership
 
 Project owner and maintainer: **Muhammad Naeem Khan** (`hijaz7861`).
+
+
+## Portable runtime integration candidate
+
+The current Draft integration adds an independent bounded maintenance scheduler (PostgreSQL advisory lock, audit-backed last-success checkpoint, missed-run coalescing and role-entitlement expiry) plus provider-neutral local/S3-compatible object-storage adapters. Compose requires owner-supplied workforce message-encryption keys for the API, worker and scheduler. No storage provider, upload endpoint, production host, or Hatchable transfer is configured; see [Portable Runtime](docs/PORTABLE_RUNTIME.md).

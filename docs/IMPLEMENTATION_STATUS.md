@@ -65,3 +65,12 @@ A feature is not complete merely because a route or document exists. Mark it com
 - The one-shot maintenance runner now purges only records with an explicit, elapsed `expires_at`, in a bounded batch. It preserves metadata-only audit events and never copies memory content into the audit log.
 - No default TTL is imposed on records without `expires_at`; a complete retention schedule and self-service memory export remain release gaps. Expiry cleanup is invoked by the one-shot maintenance command and is not proof that a portable durable scheduler is deployed.
 
+
+
+## Portable runtime integration candidate — Draft PR #84 (2026-11-28)
+
+- Candidate branch is stacked on the encrypted-checkpoint integration in PR #83 and preserves scheduler/object-storage source histories from PRs #61 and #62 as additional Git parents; neither source PR is merged independently.
+- Adds a separate bounded maintenance scheduler using a PostgreSQL session advisory lock on the same connection as the maintenance work, a committed audit-event checkpoint, and one-run missed-interval coalescing. The current role-entitlement expiry maintenance is included and only aggregate counts are emitted.
+- Fixes a production Compose startup gap: API, worker, and scheduler now receive the required workforce message-encryption key configuration. The key remains owner-supplied and is not generated, committed, or rotated by this change.
+- Adds local filesystem and injected-client S3-compatible object storage adapters with bounded payloads, safe object-key validation, symlink-escape tests, and explicit provider setup. The adapter is not yet wired to upload/business endpoints.
+- Exact-head CI is pending at the time of this commit. No scheduler has been started, no storage provider/bucket has been contacted, and no backup/restore, media transfer, Hatchable export/import, or host rehearsal is claimed.
