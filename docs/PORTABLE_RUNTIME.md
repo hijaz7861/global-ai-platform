@@ -44,3 +44,15 @@ Before the scheduler can be treated as operational, run it against a disposable 
 ## Explicit non-claims
 
 This implementation does not connect to Hatchable, copy source files/rows, migrate live media, configure a cloud provider, create paid resources, deploy to production, or prove a backup. The existing Hatchable application remains unchanged.
+
+
+## Exact-head verification
+
+GitHub Actions Run [#46177153962](https://github.com/hijaz7861/global-ai-platform/actions/runs/46177153962) passed all five jobs on code commit `e87a563d7a0c5a9d7098b61f993d8b5df47ab4a0`:
+
+- Python 3.11, 3.12 and 3.13: 504 passed / 31 skipped each; 111–112 warnings.
+- PostgreSQL 16 integration: 31 passed / 3 warnings, including the advisory-lock exclusion regression.
+- SQLite and PostgreSQL migrations upgraded; Alembic schema checks, lint, compilation, dependency audit and Bandit job succeeded.
+- Dependency audit currently scans core `requirements.txt`; optional `requirements-storage.txt` still needs inclusion in the audit workflow. Bandit emitted existing B108 `nosec` notices.
+
+This CI run verifies the code head only. It does not prove scheduler uptime, a real S3 provider, data migration, backups, restore, or a production-host deployment.
