@@ -1217,3 +1217,16 @@ This snapshot supersedes earlier PR #77 status notes where they conflict. It rec
 ## Documentation-head clarification — 2026-11-27
 
 PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a documentation-only update to `docs/IMPLEMENTATION_STATUS.md` marked `[skip ci]`. The tested application-code head remains `eb13f83d1929b30b922bc2e117fa2eb661e81320`; exact-head Runs #979 and #980 both passed 5/5 jobs on that code head. No CI run is claimed for the later documentation-only branch tip. PR #83 remains Draft/unmerged; no source code changed after the successful code-head runs.
+
+
+## Verified continuation — 2026-11-28 portable runtime integration
+
+- Canonical default branch remains `master` at `11ad7da84e73126a450cb0d194e4859b90263a4a`; its migration tree ends at `0034_postgres_approval_nonces`. The master branch API reports `protected: false`; the branch-protection endpoint itself returned 403 for this connected integration, so no protection settings were changed.
+- The current integrated role/vertical/customer-engagement/checkpoint candidate remains Draft PR #83. Its tested application-code head `eb13f83d1929b30b922bc2e117fa2eb661e81320` passed exact-head Runs #979 and #980 (5/5 jobs each); the later documentation-only head is not counted as tested.
+- Draft PR #84 stacks on PR #83 and preserves the original scheduler PR #61 and storage PR #62 histories as additional Git parents. It adds the PostgreSQL advisory-lock maintenance scheduler, bounded role-entitlement expiry reporting, a Compose scheduler process, and provider-neutral local/S3-compatible object-storage adapters.
+- PR #84 exact code head `e87a563d7a0c5a9d7098b61f993d8b5df47ab4a0` passed GitHub Actions Run [#46177153962](https://github.com/hijaz7861/global-ai-platform/actions/runs/46177153962), 5/5 jobs: Python 3.11/3.12/3.13 each 504 passed / 31 skipped (111–112 warnings); PostgreSQL 16 integration 31 passed / 3 warnings. SQLite/PostgreSQL migration upgrade and Alembic checks, lint, compilation, dependency audit and Bandit completed successfully.
+- The dependency audit currently covers core `requirements.txt`; optional `requirements-storage.txt` is not yet included in pip-audit and remains an explicit follow-up. Bandit reports existing B108 `nosec` notices.
+- The PR #84 branch tip is now a documentation-only `[skip ci]` commit after the tested code head; no CI result is claimed for that documentation commit. PR #84 remains Draft/open/unmerged with no owner review or inline review threads.
+- Compose now passes the required owner-supplied workforce message-encryption key to API, worker and scheduler. No key was created or committed. The storage adapter is not wired to business upload routes; tenant/object authorization, malware scanning, encryption-at-rest, signed URLs, retention, audit integration, backups and restore remain release gates.
+- PR #20 still lacks authenticated Streamable HTTP POST verification for `initialize`, `tools/list` and `tools/call`. PR #23 remains stale/unmergeable; PR #69 is the refreshed role/vertical integration candidate.
+- No PR was merged, no production deployment or live Hatchable change occurred, no Hatchable rows/files were exported, no S3 provider was contacted, and no domain or paid service was acquired. Full Definition of Done remains **NOT SATISFIED**.
