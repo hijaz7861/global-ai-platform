@@ -1230,3 +1230,12 @@ PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a 
 - Compose now passes the required owner-supplied workforce message-encryption key to API, worker and scheduler. No key was created or committed. The storage adapter is not wired to business upload routes; tenant/object authorization, malware scanning, encryption-at-rest, signed URLs, retention, audit integration, backups and restore remain release gates.
 - PR #20 still lacks authenticated Streamable HTTP POST verification for `initialize`, `tools/list` and `tools/call`. PR #23 remains stale/unmergeable; PR #69 is the refreshed role/vertical integration candidate.
 - No PR was merged, no production deployment or live Hatchable change occurred, no Hatchable rows/files were exported, no S3 provider was contacted, and no domain or paid service was acquired. Full Definition of Done remains **NOT SATISFIED**.
+
+
+## Verified continuation — 2026-11-29 optional dependency audit
+
+- Draft PR #84 was extended to include optional runtime dependencies in the security audit without adding boto3 to core requirements. New `requirements-audit.txt` includes both `requirements.txt` and `requirements-storage.txt`; CI invokes `pip-audit -r requirements-audit.txt`.
+- Added `tests/test_dependency_audit_configuration.py` to guard both manifests and the workflow command.
+- Exact code-head Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793) passed **5/5 jobs** on `c99480ff5f16981f4e412494ee252b78df30e1e3`: Python 3.11/3.12/3.13 each **505 passed / 31 skipped** (111–112 warnings), PostgreSQL 16 **31 passed / 3 warnings**, and the dependency-audit job reported **no known vulnerabilities**. Bandit completed with existing B108 `nosec` notices.
+- PR #84 remains Draft/unmerged and stacked on PR #83. Its latest branch tip is documentation-only commit `cc4971ab8130f033891e8baa0889b6e490f82d6f`; the CI result above is for the tested code commit, not the later documentation commit.
+- Master remains at `11ad7da84e73126a450cb0d194e4859b90263a4a`; candidate migrations through `0050_ai_agent_checkpoints` remain on the unmerged stacked PR chain. No production deployment, provider activation, backup/restore, or Hatchable export/import is claimed.
