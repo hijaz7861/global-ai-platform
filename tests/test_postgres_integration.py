@@ -2288,3 +2288,21 @@ def test_customer_engagement_consent_events_are_append_only_on_postgres():
             text("SELECT consent FROM customer_engagement_consent_events WHERE lead_id = :lead_id"),
             {"lead_id": lead_id},
         ) is True
+
+
+def test_postgres_maintenance_scheduler_advisory_lock_serializes_replicas():
+    from sqlalchemy.orm import sessionmaker
+    from app.maintenance_scheduler import _scheduler_session_factory
+
+    engine = create_engine(os.environ["DATABASE_URL"])
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    lock_name = f"hijaz-one-maintenance-test:{uuid4().hex}"
+    try:
+        with _scheduler_session_factory(factory, engine, lock_name=lock_name) as (first_factory, first):
+            assert first is True
+            with first_factory() as db:
+                db.execute(text("SELECT 1"))
+            with _scheduler_session_factory(factory, engine, lock_name=lock_name) as (_, second):
+                assert second is False
+    finally:
+        engine.dispose()

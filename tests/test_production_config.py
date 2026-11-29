@@ -79,3 +79,13 @@ def test_standard_hosted_postgres_urls_select_psycopg3_driver(url: str) -> None:
 def test_explicit_postgres_driver_is_preserved() -> None:
     url = "postgresql+psycopg://user:pass@db.example.test:5432/app"
     assert Settings(database_url=url).database_url == url
+
+
+def test_production_rejects_missing_workforce_message_encryption_key() -> None:
+    config = Settings(
+        environment="production",
+        database_url="postgresql+psycopg://user:pass@localhost/db",
+        secret_key="x" * 40,
+    )
+    with pytest.raises(RuntimeError, match="WORKFORCE_MESSAGE_ENCRYPTION_KEY"):
+        validate_runtime_settings(config)

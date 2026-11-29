@@ -65,3 +65,21 @@ A feature is not complete merely because a route or document exists. Mark it com
 - The one-shot maintenance runner now purges only records with an explicit, elapsed `expires_at`, in a bounded batch. It preserves metadata-only audit events and never copies memory content into the audit log.
 - No default TTL is imposed on records without `expires_at`; a complete retention schedule and self-service memory export remain release gaps. Expiry cleanup is invoked by the one-shot maintenance command and is not proof that a portable durable scheduler is deployed.
 
+
+
+## Portable runtime integration candidate — Draft PR #84 (2026-11-28)
+
+- Candidate branch is stacked on the encrypted-checkpoint integration in PR #83 and preserves scheduler/object-storage source histories from PRs #61 and #62 as additional Git parents; neither source PR is merged independently.
+- Adds a separate bounded maintenance scheduler using a PostgreSQL session advisory lock on the same connection as the maintenance work, a committed audit-event checkpoint, and one-run missed-interval coalescing. The current role-entitlement expiry maintenance is included and only aggregate counts are emitted.
+- Fixes a production Compose startup gap: API, worker, and scheduler now receive the required workforce message-encryption key configuration. The key remains owner-supplied and is not generated, committed, or rotated by this change.
+- Adds local filesystem and injected-client S3-compatible object storage adapters with bounded payloads, safe object-key validation, symlink-escape tests, and explicit provider setup. The adapter is not yet wired to upload/business endpoints.
+- Exact-head Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793) passed 5/5 jobs on `c99480ff5f16981f4e412494ee252b78df30e1e3`. Python 3.11/3.12/3.13 each reported 505 passed / 31 skipped (111–112 warnings); PostgreSQL 16 integration reported 31 passed / 3 warnings. `requirements-audit.txt` includes both core `requirements.txt` and optional `requirements-storage.txt`; the dependency-audit job reported no known vulnerabilities. Bandit completed with existing B108 `nosec` notices.
+- The latest branch tip after this documentation-only `[skip ci]` update is distinct from the tested code head above; no CI result is claimed for the documentation commit. No scheduler has been started, no storage provider/bucket has been contacted, and no backup/restore, media transfer, Hatchable export/import, or host rehearsal is claimed.
+
+
+### Optional storage dependency audit — 2026-11-29
+
+- Added a consolidated `requirements-audit.txt` including core and optional storage dependencies.
+- CI now audits the optional S3 adapter dependency without adding boto3 to core runtime requirements.
+- Added a regression test that asserts both dependency manifests remain in the CI audit input.
+- Exact code-head verification: Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793), SUCCESS (5/5).

@@ -1,0 +1,4 @@
+# Complete dependency inventory for CI security auditing.
+# pip-audit resolves nested requirements and their transitive dependencies.
+-r requirements.txt
+-r requirements-storage.txt
