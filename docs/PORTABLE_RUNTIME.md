@@ -53,6 +53,6 @@ GitHub Actions Run [#46177153962](https://github.com/hijaz7861/global-ai-platfor
 - Python 3.11, 3.12 and 3.13: 504 passed / 31 skipped each; 111–112 warnings.
 - PostgreSQL 16 integration: 31 passed / 3 warnings, including the advisory-lock exclusion regression.
 - SQLite and PostgreSQL migrations upgraded; Alembic schema checks, lint, compilation, dependency audit and Bandit job succeeded.
-- Dependency audit currently scans core `requirements.txt`; optional `requirements-storage.txt` still needs inclusion in the audit workflow. Bandit emitted existing B108 `nosec` notices.
+- CI dependency auditing resolves both core `requirements.txt` and optional `requirements-storage.txt` through `requirements-audit.txt`; the optional S3 adapter dependency is audited without becoming a core runtime dependency. Bandit emitted existing B108 `nosec` notices.
 
 This CI run verifies the code head only. It does not prove scheduler uptime, a real S3 provider, data migration, backups, restore, or a production-host deployment.
