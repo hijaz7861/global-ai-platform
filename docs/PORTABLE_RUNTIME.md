@@ -53,6 +53,16 @@ GitHub Actions Run [#46177153962](https://github.com/hijaz7861/global-ai-platfor
 - Python 3.11, 3.12 and 3.13: 504 passed / 31 skipped each; 111–112 warnings.
 - PostgreSQL 16 integration: 31 passed / 3 warnings, including the advisory-lock exclusion regression.
 - SQLite and PostgreSQL migrations upgraded; Alembic schema checks, lint, compilation, dependency audit and Bandit job succeeded.
-- CI dependency auditing resolves both core `requirements.txt` and optional `requirements-storage.txt` through `requirements-audit.txt`; the optional S3 adapter dependency is audited without becoming a core runtime dependency. Bandit emitted existing B108 `nosec` notices.
+- GitHub Actions Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793) on code commit `c99480ff5f16981f4e412494ee252b78df30e1e3` passed all five jobs. The dependency-audit job executed `pip-audit -r requirements-audit.txt` and reported no known vulnerabilities; that manifest includes core `requirements.txt` and optional `requirements-storage.txt`. Optional boto3 remains outside core runtime dependencies. Bandit emitted existing B108 `nosec` notices.
 
 This CI run verifies the code head only. It does not prove scheduler uptime, a real S3 provider, data migration, backups, restore, or a production-host deployment.
+
+
+### Follow-up CI verification — 2026-11-29
+
+- Exact code head: `c99480ff5f16981f4e412494ee252b78df30e1e3`.
+- GitHub Actions Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793): SUCCESS, 5/5 jobs.
+- Python 3.11/3.12/3.13: 505 passed / 31 skipped each (111–112 warnings).
+- PostgreSQL 16 integration: 31 passed / 3 warnings; SQLite and PostgreSQL migrations and Alembic checks passed.
+- Dependency audit included both core and optional storage requirements and reported no known vulnerabilities; Bandit completed with existing B108 `nosec` notices.
+- The current branch tip after this record is documentation-only and marked `[skip ci]`; no CI result is claimed for that later documentation commit.
