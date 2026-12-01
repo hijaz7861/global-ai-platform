@@ -45,13 +45,26 @@ def client(monkeypatch):
     _EMAIL_TOKENS.clear()
 
 
-def register(client, email, *, verify=True):
+def register(client, email, *, verify=True, monkeypatch=None):
     result = client.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-battery-12"})
     assert result.status_code == 201, result.text
     if verify:
         raw_token = _EMAIL_TOKENS.pop(email)
         verified = client.post("/api/v1/auth/email-verification/confirm", json={"token": raw_token})
         assert verified.status_code == 204, verified.text
+    else:
+        # The production login policy rejects unverified accounts before issuing
+        # an access token. Temporarily relax only that login gate so this test can
+        # exercise the independent route-level verified-email authorization.
+        assert monkeypatch is not None
+        previous_requirement = settings.require_email_verification
+        monkeypatch.setattr(settings, "require_email_verification", False)
+        try:
+            login = client.post("/api/v1/auth/token", json={"email": email, "password": "correct-horse-battery-12"})
+        finally:
+            monkeypatch.setattr(settings, "require_email_verification", previous_requirement)
+        assert login.status_code == 200, login.text
+        return login.json()["access_token"]
     login = client.post("/api/v1/auth/token", json={"email": email, "password": "correct-horse-battery-12"})
     assert login.status_code == 200, login.text
     return login.json()["access_token"]
@@ -134,7 +147,7 @@ def test_rejected_supplier_requires_reason_and_can_be_resubmitted(client):
 
 def test_unverified_supplier_submitter_and_platform_admin_are_denied(client):
     unverified_owner_token = register(
-        client, "unverified-supplier-owner@example.com", verify=False
+        client, "unverified-supplier-owner@example.com", verify=False, monkeypatch=monkeypatch
     )
     unverified_owner_headers = {"Authorization": f"Bearer {unverified_owner_token}"}
     unverified_org = client.post(
@@ -187,7 +200,7 @@ def test_unverified_supplier_submitter_and_platform_admin_are_denied(client):
     assert submitted.status_code == 200, submitted.text
 
     unverified_admin_token = register(
-        client, "platform-admin@example.com", verify=False
+        client, "platform-admin@example.com", verify=False, monkeypatch=monkeypatch
     )
     admin_headers = {"Authorization": f"Bearer {unverified_admin_token}"}
     queue = client.get("/api/v1/platform/supplier-submissions", headers=admin_headers)
