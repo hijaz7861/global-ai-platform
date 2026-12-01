@@ -149,8 +149,6 @@ def test_cleanup_removes_expired_records_but_preserves_live_refresh_families(cli
             synchronize_session=False,
         )
 
-        from app.models import User
-
         admin_user = db.scalar(select(User).where(User.email == "platform-admin@example.com"))
         assert admin_user is not None
         stale_invitation = MembershipInvitation(
