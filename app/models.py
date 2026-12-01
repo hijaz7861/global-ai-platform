@@ -2274,3 +2274,77 @@ class CustomerEngagementUnsubscribeToken(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, server_default=text("CURRENT_TIMESTAMP"), nullable=False
     )
+
+
+class StoredObject(Base):
+    """Private file metadata; organization scope is constrained to the uploader's membership."""
+
+    __tablename__ = "stored_objects"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["owner_user_id", "organization_id"],
+            ["memberships.user_id", "memberships.organization_id"],
+            ondelete="RESTRICT",
+            name="fk_stored_objects_owner_membership",
+        ),
+        UniqueConstraint("object_key", name="uq_stored_objects_object_key"),
+        CheckConstraint(
+            "scan_status IN ('quarantined','clean','rejected','delete_pending','deleted')",
+            name="ck_stored_objects_scan_status",
+        ),
+        CheckConstraint(
+            "media_type IN ('application/pdf','image/png','image/jpeg','image/gif','image/webp','text/plain')",
+            name="ck_stored_objects_media_type",
+        ),
+        CheckConstraint(
+            "size_bytes > 0 AND size_bytes <= 26214400",
+            name="ck_stored_objects_size",
+        ),
+        CheckConstraint(
+            "length(trim(original_filename)) > 0 AND length(original_filename) <= 255",
+            name="ck_stored_objects_filename",
+        ),
+        CheckConstraint("length(sha256) = 64", name="ck_stored_objects_sha256"),
+        CheckConstraint(
+            "(scan_status = 'deleted' AND deleted_at IS NOT NULL) OR "
+            "(scan_status <> 'deleted' AND deleted_at IS NULL)",
+            name="ck_stored_objects_deleted_at",
+        ),
+        Index(
+            "ix_stored_objects_owner_scope_created",
+            "owner_user_id", "organization_id", "created_at",
+        ),
+        Index(
+            "ix_stored_objects_scan_status_created",
+            "scan_status", "created_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    owner_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    organization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True
+    )
+    object_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    scan_status: Mapped[str] = mapped_column(
+        String(16), default="quarantined", server_default="quarantined", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"), nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"), nullable=False,
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

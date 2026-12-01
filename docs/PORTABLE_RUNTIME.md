@@ -33,11 +33,7 @@ Production Compose services require an owner-generated `SECRET_KEY` and valid Fe
 - Read/write payload sizes are bounded. Content-type values reject CR/LF and are metadata only, not proof of file type.
 - Local filesystem operations reject resolved symlink escapes. S3 provider failures are propagated; only recognized not-found responses return false from `exists()`.
 
-The optional boto3 dependency is isolated in `requirements-storage.txt`; it is not added to core requirements. No bucket, endpoint, credentials, cloud account, signed URL, or upload route is configured.
 
-## Required follow-on controls
-
-Before object storage can back business uploads, implement and test tenant/object ownership authorization, opaque object-key generation, content sniffing, malware scanning, archive limits, encryption-at-rest/KMS policy, signed URLs, retention/deletion, audit integration, backups/restore and lifecycle rules. Run disposable S3-compatible provider tests and an independent-host rehearsal with owner-provided credentials.
 
 Before the scheduler can be treated as operational, run it against a disposable PostgreSQL deployment, verify replica exclusion/restart behavior, observe readiness/metrics/logging, and perform backup/restore and failure-injection drills.
 
@@ -66,3 +62,22 @@ This CI run verifies the code head only. It does not prove scheduler uptime, a r
 - PostgreSQL 16 integration: 31 passed / 3 warnings; SQLite and PostgreSQL migrations and Alembic checks passed.
 - Dependency audit included both core and optional storage requirements and reported no known vulnerabilities; Bandit completed with existing B108 `nosec` notices.
 - The current branch tip after this record is documentation-only and marked `[skip ci]`; no CI result is claimed for that later documentation commit.
+
+
+## Quarantine-first private file registry — Draft PR #85
+
+The current follow-on slice adds migration 0051 and owner-scoped file metadata/API routes:
+
+- POST /api/v1/me/files accepts a raw request body up to 25 MiB, validates Content-Length and streamed size, detects PDF/image/UTF-8 text formats from bytes, and creates a random opaque object key.
+- Organization uploads require membership in the API and a composite database foreign key tying owner_user_id + organization_id to memberships. Organization membership does not grant file sharing: only the uploader can read metadata or content.
+- The provider object key, raw bytes, filename and credentials are excluded from audit details. API payloads do not expose object keys.
+- A host must inject an ObjectStorage instance into app.state.object_storage. If absent, file endpoints fail closed with HTTP 503; no provider or credentials are configured.
+- A host may inject a trusted ContentScanner into app.state.file_scanner. Without a scanner, or when it fails, uploads stay quarantined and cannot be downloaded. Only a trusted clean verdict enables attachment downloads.
+- Downloads use attachment disposition, nosniff and private/no-store headers.
+- DELETE first commits delete_pending, which blocks reads; provider deletion can be retried safely until metadata becomes deleted.
+
+This is not yet an integration with project, property, course or workforce resource ownership, and it does not provide sharing or public URLs. A real malware-scanning service, quotas/rate limits, encryption-at-rest/KMS, retention/cleanup, backups and S3/host rehearsals remain release gates.
+
+## Required operational controls
+
+Before object storage can back business uploads, complete scanner provisioning and quarantine review, business-resource attachment authorization, owner-approved encryption and bucket policy, quota/rate controls, retention/legal-hold rules, delete-pending cleanup, backup/restore, disposable S3-compatible tests and independent-host rehearsal.

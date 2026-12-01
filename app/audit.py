@@ -19,7 +19,7 @@ _ALLOWED_DETAIL_KEYS = {
     "open_until_epoch", "probe_until_epoch", "error_code",
     "amount_minor", "listing_status", "payment_status", "payment_type",
     "property_type", "commission_minor", "buyer_confirmed", "seller_confirmed",
-    "sender_side", "body_length",
+    "sender_side", "body_length", "media_type", "size_bytes", "scan_status",
 }
 
 
@@ -53,6 +53,12 @@ def record_audit_event(
             ):
                 continue
             if key == "error_code" and value not in {"", "retryable", "non_retryable", "timeout", "connection", "http_429", "http_5xx", "probe_abandoned"}:
+                continue
+            if key == "media_type" and value not in {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain"}:
+                continue
+            if key == "scan_status" and value not in {"quarantined", "clean", "rejected", "delete_pending", "deleted"}:
+                continue
+            if key == "size_bytes" and (isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 26_214_400):
                 continue
             if key in {"consecutive_failures", "open_until_epoch", "probe_until_epoch"} and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
                 continue
