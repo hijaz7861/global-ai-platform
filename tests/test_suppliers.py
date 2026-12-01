@@ -145,7 +145,7 @@ def test_rejected_supplier_requires_reason_and_can_be_resubmitted(client):
 
 
 
-def test_unverified_supplier_submitter_and_platform_admin_are_denied(client):
+def test_unverified_supplier_submitter_and_platform_admin_are_denied(client, monkeypatch):
     unverified_owner_token = register(
         client, "unverified-supplier-owner@example.com", verify=False, monkeypatch=monkeypatch
     )
