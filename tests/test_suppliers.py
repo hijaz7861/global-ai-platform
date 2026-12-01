@@ -6,9 +6,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models  # noqa: F401
+from app.api.routes import identity as identity_routes
 from app.core.config import settings
 from app.db import Base, get_db
 from app.main import app
+
+_EMAIL_TOKENS: dict[str, str] = {}
 
 
 @pytest.fixture
@@ -18,6 +21,13 @@ def client(monkeypatch):
     Base.metadata.create_all(bind=engine)
     monkeypatch.setattr(settings, "secret_key", "test-only-signing-key-not-for-production")
     monkeypatch.setattr(settings, "platform_admin_emails", "platform-admin@example.com")
+    monkeypatch.setattr(settings, "require_email_verification", True)
+    _EMAIL_TOKENS.clear()
+    monkeypatch.setattr(
+        identity_routes,
+        "send_email_verification",
+        lambda email, token: _EMAIL_TOKENS.__setitem__(email, token),
+    )
 
     def override_get_db():
         db = sessions()
@@ -32,11 +42,29 @@ def client(monkeypatch):
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
+    _EMAIL_TOKENS.clear()
 
 
-def register(client, email):
+def register(client, email, *, verify=True, monkeypatch=None):
     result = client.post("/api/v1/auth/register", json={"email": email, "password": "correct-horse-battery-12"})
     assert result.status_code == 201, result.text
+    if verify:
+        raw_token = _EMAIL_TOKENS.pop(email)
+        verified = client.post("/api/v1/auth/email-verification/confirm", json={"token": raw_token})
+        assert verified.status_code == 204, verified.text
+    else:
+        # The production login policy rejects unverified accounts before issuing
+        # an access token. Temporarily relax only that login gate so this test can
+        # exercise the independent route-level verified-email authorization.
+        assert monkeypatch is not None
+        previous_requirement = settings.require_email_verification
+        monkeypatch.setattr(settings, "require_email_verification", False)
+        try:
+            login = client.post("/api/v1/auth/token", json={"email": email, "password": "correct-horse-battery-12"})
+        finally:
+            monkeypatch.setattr(settings, "require_email_verification", previous_requirement)
+        assert login.status_code == 200, login.text
+        return login.json()["access_token"]
     login = client.post("/api/v1/auth/token", json={"email": email, "password": "correct-horse-battery-12"})
     assert login.status_code == 200, login.text
     return login.json()["access_token"]
@@ -114,3 +142,72 @@ def test_rejected_supplier_requires_reason_and_can_be_resubmitted(client):
     resubmitted = client.post(f"/api/v1/organizations/{org_id}/supplier-profile/submit", headers=owner_headers)
     assert resubmitted.status_code == 200
     assert resubmitted.json()["status"] == "submitted"
+
+
+
+def test_unverified_supplier_submitter_and_platform_admin_are_denied(client, monkeypatch):
+    unverified_owner_token = register(
+        client, "unverified-supplier-owner@example.com", verify=False, monkeypatch=monkeypatch
+    )
+    unverified_owner_headers = {"Authorization": f"Bearer {unverified_owner_token}"}
+    unverified_org = client.post(
+        "/api/v1/organizations",
+        headers=unverified_owner_headers,
+        json={"name": "Unverified Supplier Org"},
+    )
+    assert unverified_org.status_code == 201, unverified_org.text
+    unverified_org_id = unverified_org.json()["id"]
+    payload = {
+        "legal_name": "Unverified Trading Co",
+        "business_type": "distributor",
+        "country_code": "PK",
+        "contact_email": "unverified@example.com",
+        "website_url": None,
+        "description": "Draft only",
+    }
+    draft = client.post(
+        f"/api/v1/organizations/{unverified_org_id}/supplier-profile",
+        headers=unverified_owner_headers,
+        json=payload,
+    )
+    assert draft.status_code == 201, draft.text
+    denied_submit = client.post(
+        f"/api/v1/organizations/{unverified_org_id}/supplier-profile/submit",
+        headers=unverified_owner_headers,
+    )
+    assert denied_submit.status_code == 403
+
+    verified_owner_token = register(client, "verified-supplier-owner@example.com")
+    verified_owner_headers = {"Authorization": f"Bearer {verified_owner_token}"}
+    verified_org = client.post(
+        "/api/v1/organizations",
+        headers=verified_owner_headers,
+        json={"name": "Verified Supplier Org"},
+    )
+    assert verified_org.status_code == 201, verified_org.text
+    verified_org_id = verified_org.json()["id"]
+    created = client.post(
+        f"/api/v1/organizations/{verified_org_id}/supplier-profile",
+        headers=verified_owner_headers,
+        json=payload,
+    )
+    assert created.status_code == 201, created.text
+    profile_id = created.json()["id"]
+    submitted = client.post(
+        f"/api/v1/organizations/{verified_org_id}/supplier-profile/submit",
+        headers=verified_owner_headers,
+    )
+    assert submitted.status_code == 200, submitted.text
+
+    unverified_admin_token = register(
+        client, "platform-admin@example.com", verify=False, monkeypatch=monkeypatch
+    )
+    admin_headers = {"Authorization": f"Bearer {unverified_admin_token}"}
+    queue = client.get("/api/v1/platform/supplier-submissions", headers=admin_headers)
+    assert queue.status_code == 403
+    review = client.post(
+        f"/api/v1/platform/supplier-submissions/{profile_id}/review",
+        headers=admin_headers,
+        json={"decision": "approved", "notes": "Unverified admin must not review"},
+    )
+    assert review.status_code == 403
