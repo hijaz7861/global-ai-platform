@@ -87,20 +87,20 @@ A feature is not complete merely because a route or document exists. Mark it com
 
 ## Quarantine-first file registry — Draft PR #85 (2026-12-01)
 
-- Added Alembic migration \x600051_stored_objects\x60 after the candidate checkpoint head \x600050_ai_agent_checkpoints\x60.
+- Added Alembic migration `0051_stored_objects` after the candidate checkpoint head `0050_ai_agent_checkpoints`.
 - Added owner-only file metadata and API routes with opaque object keys, strict 25 MiB streaming bounds, byte-based MIME detection, verified-email gating, organization membership checks, and a composite database foreign key tying organization-scoped objects to the uploader's membership.
 - Missing/unavailable scanner leaves an upload quarantined; only a trusted injected scanner's clean verdict permits attachment download. Infected verdicts are rejected and deletion is attempted. Downloads use attachment disposition and nosniff/private caching headers.
-- Deletion commits a \x60delete_pending\x60 state before provider deletion; this denies reads and makes failed deletion retryable without restoring access.
+- Deletion commits a `delete_pending` state before provider deletion; this denies reads and makes failed deletion retryable without restoring access.
 - Audit details are allowlisted and omit filenames, object keys, file bytes and credentials. No provider, scanner, cloud credential, business-resource attachment, or Hatchable media transfer is configured.
-- Added API negative tests and SQLite/PostgreSQL migration/tenant-FK regression coverage. Exact-head CI for the new Draft branch has not yet run; no test pass is claimed for this change.
+- Added API negative tests and SQLite/PostgreSQL migration/tenant-FK regression coverage. Exact-head CI subsequently passed on code commit `d3db871d6f7092193003443ececc9b94b84daf89`; detailed evidence follows below.
 - Remaining: real malware scanner, quota/rate limiting, encryption-at-rest/KMS, resource-specific attachment authorization/sharing, retention/legal hold, background retry cleanup, backup/restore and independent-host/provider rehearsal.
 
 
 ### Exact-head CI verification — 2026-12-01
 
-- GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358) completed SUCCESS (5/5 jobs) on code commit \x60d3db871d6f7092193003443ececc9b94b84daf89\x60.
+- GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358) completed SUCCESS (5/5 jobs) on code commit `d3db871d6f7092193003443ececc9b94b84daf89`.
 - Python 3.11, 3.12 and 3.13 each reported 513 passed / 32 skipped (112–113 warnings).
 - PostgreSQL 16 integration reported 32 passed / 3 warnings, including the new composite owner-membership foreign-key negative cases.
-- Dependency audit and Bandit job succeeded; dependency audit reported no known issues. Existing Bandit B108 \x60nosec\x60 notices remain.
+- Dependency audit and Bandit job succeeded; dependency audit reported no known issues. Existing Bandit B108 `nosec` notices remain.
 - Ruff lint, Python compilation, SQLite migration checks, PostgreSQL migration upgrade and schema checks all passed.
-- The branch tip after this documentation-only \x60[skip ci]\x60 update is not the tested code commit. No CI result is claimed for the documentation commit.
+- The branch tip after this documentation-only `[skip ci]` update is not the tested code commit. No CI result is claimed for the documentation commit.
