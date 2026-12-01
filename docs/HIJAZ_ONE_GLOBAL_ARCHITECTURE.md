@@ -1243,19 +1243,19 @@ PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a 
 
 ## Verified continuation — quarantine-first file registry (2026-12-01)
 
-- Added Draft PR #85, stacked on PR #84, with a tenant-scoped stored-object registry and private upload API. Candidate migration head advances from \x600050_ai_agent_checkpoints\x60 to \x600051_stored_objects\x60; master remains at \x600034_postgres_approval_nonces\x60.
+- Added Draft PR #85, stacked on PR #84, with a tenant-scoped stored-object registry and private upload API. Candidate migration head advances from `0050_ai_agent_checkpoints` to `0051_stored_objects`; master remains at `0034_postgres_approval_nonces`.
 - Organization-scoped object metadata is tied by a composite database foreign key to the uploader's exact organization membership. Organization membership does not grant file sharing; only the uploader can read or delete the object.
 - Uploads use opaque random keys, byte-based format detection, a 25 MiB streaming limit and allowlisted audit metadata. The API never returns object keys or records filenames/file bytes in audit events.
 - Storage and scanner implementations must be injected by the host. With no storage backend, endpoints return 503. With no scanner or a failing scanner, uploads remain quarantined and downloads are denied. Only a trusted scanner's clean verdict allows attachment downloads.
-- Deletion first persists \x60delete_pending\x60 to block reads, then performs provider deletion; retries are idempotent.
-- Draft PR #85 current head is \x60d3db871d6f7092193003443ececc9b94b84daf89\x60. GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358) is in progress on that exact head; no CI success is claimed yet. The earlier run on the initial PR commit was cancelled by GitHub when the branch advanced.
+- Deletion first persists `delete_pending` to block reads, then performs provider deletion; retries are idempotent.
+- Draft PR #85 code head `d3db871d6f7092193003443ececc9b94b84daf89` passed GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358), SUCCESS (5/5 jobs). The earlier run on the initial PR commit was cancelled by GitHub when the branch advanced.
 - Remaining: real malware scanner, quota/rate limiting, encryption-at-rest/KMS, resource-specific attachment authorization/sharing, retention/legal hold, background cleanup of abandoned delete-pending rows, backup/restore, disposable S3 tests and independent-host rehearsal. No Hatchable data or media has been exported or modified.
 
 
 ### CI result update — 2026-12-01
 
-- Draft PR #85 code commit \x60d3db871d6f7092193003443ececc9b94b84daf89\x60 was verified by GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358): SUCCESS, 5/5 jobs.
+- Draft PR #85 code commit `d3db871d6f7092193003443ececc9b94b84daf89` was verified by GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358): SUCCESS, 5/5 jobs.
 - Python 3.11/3.12/3.13 each: 513 passed / 32 skipped (112–113 warnings); PostgreSQL 16: 32 passed / 3 warnings.
-- Dependency audit, Bandit, Ruff, Python compilation, SQLite and PostgreSQL migration/schema checks passed. Existing B108 \x60nosec\x60 notices and framework/deprecation warnings remain.
+- Dependency audit, Bandit, Ruff, Python compilation, SQLite and PostgreSQL migration/schema checks passed. Existing B108 `nosec` notices and framework/deprecation warnings remain.
 - The initial PR-open run on the pre-fix commit was cancelled when the branch advanced; the completed run above verifies the final code commit before this documentation-only update.
 - PR #85 remains Draft and unreviewed. No provider, scanner, backup, production host, or Hatchable export/import was configured or exercised.
