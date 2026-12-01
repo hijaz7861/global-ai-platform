@@ -2306,3 +2306,91 @@ def test_postgres_maintenance_scheduler_advisory_lock_serializes_replicas():
                 assert second is False
     finally:
         engine.dispose()
+
+
+
+def test_postgres_stored_object_registry_enforces_owner_membership_scope():
+    from sqlalchemy import inspect
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models import Membership, Organization, StoredObject, User
+
+    suffix = uuid4().hex
+    engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    try:
+        with factory() as db:
+            owner = User(email=f"stored-object-owner-{suffix}@example.com", password_hash="test-hash")
+            outsider = User(email=f"stored-object-outsider-{suffix}@example.com", password_hash="test-hash")
+            organization = Organization(name=f"Stored object organization {suffix[:8]}")
+            other_organization = Organization(name=f"Other stored object organization {suffix[:8]}")
+            db.add_all([owner, outsider, organization, other_organization])
+            db.flush()
+            db.add(Membership(
+                user_id=owner.id, organization_id=organization.id, role="owner"
+            ))
+            db.flush()
+            stored = StoredObject(
+                owner_user_id=owner.id,
+                organization_id=organization.id,
+                object_key=f"v1/{suffix}",
+                original_filename="invoice.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="a" * 64,
+                scan_status="quarantined",
+            )
+            db.add(stored)
+            db.commit()
+            owner_id = owner.id
+            outsider_id = outsider.id
+            organization_id = organization.id
+            other_organization_id = other_organization.id
+
+        with factory() as db:
+            db.add(StoredObject(
+                owner_user_id=outsider_id,
+                organization_id=organization_id,
+                object_key=f"v1/{suffix}-outsider",
+                original_filename="outsider.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="b" * 64,
+                scan_status="quarantined",
+            ))
+            with pytest.raises(DBAPIError):
+                db.flush()
+            db.rollback()
+            db.add(StoredObject(
+                owner_user_id=owner_id,
+                organization_id=other_organization_id,
+                object_key=f"v1/{suffix}-wrong-org",
+                original_filename="wrong-org.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="c" * 64,
+                scan_status="quarantined",
+            ))
+            with pytest.raises(DBAPIError):
+                db.flush()
+            db.rollback()
+
+        inspector = inspect(engine)
+        columns = {item["name"] for item in inspector.get_columns("stored_objects")}
+        assert {
+            "owner_user_id", "organization_id", "object_key", "original_filename",
+            "media_type", "size_bytes", "sha256", "scan_status", "deleted_at",
+        } <= columns
+        foreign_keys = inspector.get_foreign_keys("stored_objects")
+        assert any(
+            item["constrained_columns"] == ["owner_user_id", "organization_id"]
+            and item["referred_table"] == "memberships"
+            for item in foreign_keys
+        )
+        checks = {item["name"] for item in inspector.get_check_constraints("stored_objects")}
+        assert {
+            "ck_stored_objects_scan_status", "ck_stored_objects_media_type",
+            "ck_stored_objects_size", "ck_stored_objects_deleted_at",
+        } <= checks
+    finally:
+        engine.dispose()

@@ -31,7 +31,7 @@ def test_sqlite_upgrade_installs_cashbook_tenant_keys_and_append_only_triggers(t
         cursor.close()
 
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0050_ai_agent_checkpoints"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0051_stored_objects"
     table_names = set(inspect(engine).get_table_names())
     assert {
         "user_phone_verifications", "property_listings", "property_transactions", "property_payments",
@@ -317,7 +317,7 @@ def test_workforce_message_encryption_migration_encrypts_existing_rows(tmp_path,
         version = connection.scalar(text("SELECT version_num FROM alembic_version"))
     engine.dispose()
 
-    assert version == "0050_ai_agent_checkpoints"
+    assert version == "0051_stored_objects"
     assert stored.startswith("fernet:v1:")
     with engine.connect() as connection:
         moderation_status = connection.scalar(
@@ -407,3 +407,68 @@ def test_sqlite_customer_engagement_consent_events_are_append_only(tmp_path, mon
             {"lead_id": lead_id},
         ) == 1
     engine.dispose()
+
+
+
+def test_sqlite_stored_object_registry_enforces_owner_membership_scope(tmp_path, monkeypatch):
+    from app.models import Membership, Organization, StoredObject, User
+
+    database_url = f"sqlite:///{tmp_path / 'stored-object-registry.db'}"
+    monkeypatch.setattr(settings, "database_url", database_url)
+    repository_root = Path(__file__).resolve().parents[1]
+    config = Config(str(repository_root / "alembic.ini"))
+    config.set_main_option("script_location", str(repository_root / "migrations"))
+    config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(config, "head")
+
+    engine = create_engine(database_url)
+
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(connection, _record):
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    try:
+        with factory() as db:
+            owner = User(email="stored-object-owner@example.com", password_hash="test-hash")
+            outsider = User(email="stored-object-outsider@example.com", password_hash="test-hash")
+            organization = Organization(name="Stored object organization")
+            db.add_all([owner, outsider, organization])
+            db.flush()
+            db.add(Membership(
+                user_id=owner.id, organization_id=organization.id, role="owner"
+            ))
+            db.flush()
+            valid = StoredObject(
+                owner_user_id=owner.id,
+                organization_id=organization.id,
+                object_key="v1/" + uuid4().hex,
+                original_filename="invoice.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="a" * 64,
+                scan_status="quarantined",
+            )
+            db.add(valid)
+            db.commit()
+            organization_id = organization.id
+            outsider_id = outsider.id
+
+        with factory() as db:
+            db.add(StoredObject(
+                owner_user_id=outsider_id,
+                organization_id=organization_id,
+                object_key="v1/" + uuid4().hex,
+                original_filename="cross-tenant.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="b" * 64,
+                scan_status="quarantined",
+            ))
+            with pytest.raises(IntegrityError):
+                db.flush()
+            db.rollback()
+    finally:
+        engine.dispose()

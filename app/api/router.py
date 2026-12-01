@@ -12,6 +12,7 @@ from app.api.routes.construction import router as construction_router
 from app.api.routes.education import router as education_router
 from app.api.routes.engagement import router as engagement_router
 from app.api.routes.health import router as health_router
+from app.api.routes.files import router as files_router
 from app.api.routes.identity import router as identity_router
 from app.api.routes.listings import router as listings_router
 from app.api.routes.memberships import router as memberships_router
@@ -31,6 +32,7 @@ from app.api.routes.workforce_messages import router as workforce_messages_route
 
 api_router = APIRouter()
 api_router.include_router(health_router, tags=["health"])
+api_router.include_router(files_router)
 api_router.include_router(identity_router)
 api_router.include_router(organizations_router)
 api_router.include_router(memberships_router)
