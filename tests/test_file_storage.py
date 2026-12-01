@@ -248,6 +248,7 @@ def test_scanner_errors_fail_closed_and_infected_files_are_never_downloadable(
     assert "credentials" not in quarantined.text
 
     app.state.file_scanner = InfectedScanner()
+    files_before = [path for path in storage.root.rglob("*") if path.is_file()]
     infected_token = verified_user_factory(client, "file-infected@example.com")
     infected = upload(client, infected_token)
     assert infected.status_code == 201
@@ -257,7 +258,8 @@ def test_scanner_errors_fail_closed_and_infected_files_are_never_downloadable(
         headers={"Authorization": f"Bearer {infected_token}"},
     )
     assert denied.status_code == 423
-    assert not list(storage.root.rglob("*.pdf"))
+    files_after = [path for path in storage.root.rglob("*") if path.is_file()]
+    assert files_after == files_before
 
 
 def test_delete_pending_denies_download_and_retries_idempotently(
