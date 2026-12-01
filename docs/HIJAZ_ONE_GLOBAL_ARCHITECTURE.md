@@ -1284,3 +1284,14 @@ The live Hatchable project is active at Version 40. A structural, read-only inve
 - Full HIJAZ ONE Definition of Done remains **NOT SATISFIED**. Release blockers include owner review and ordered PR reconciliation, branch protection, complete global commerce/settlement, AI governance, resource-specific file attachment authorization, malware scanner/quarantine worker, retention and backup/restore, authenticated MCP protocol verification, staged Hatchable export/import reconciliation, and independent-host rehearsal.
 
 No PR was merged, no production deployment occurred, no domain or paid service was purchased, and no production data was deleted.
+
+
+## Exact-head CI completion — PR #86 (2026-12-01)
+
+- Draft PR #86 code head `eb879d3091a12fcc28fa846d12021aed46e6b134` completed GitHub Actions Run [#46688033659](https://github.com/hijaz7861/global-ai-platform/actions/runs/46688033659) with **SUCCESS (5/5 jobs)**.
+- Python 3.11: **514 passed / 32 skipped / 112 warnings**. Python 3.12 and 3.13: **514 passed / 32 skipped / 113 warnings** each. PostgreSQL 16 integration: **32 passed / 3 warnings**.
+- Ruff, compilation, SQLite migration verification, PostgreSQL migration/schema checks, dependency audit and Bandit succeeded. Dependency audit reported no known vulnerabilities. Warnings remain; this is not a production-readiness certification.
+- The earlier Run #466852 failed because the test tried to log in an unverified account while the fixture required email verification; the test was corrected to simulate an authenticated unverified principal without changing production policy. Run #466878 then failed lint due a local import shadowing a module-level `User`; the local import was removed before the successful exact-head run. These intermediate failures are retained in the PR description and are not hidden.
+- PR #86 now covers supplier submission/moderation and platform maintenance verified-email checks. It remains Draft, unmerged, and has no owner review or inline review thread. It is stacked on #85 → #84 → #83 and must not be merged independently.
+- This verification applies to code head `eb879d3...`; later documentation-only commits are not implicitly covered by this CI result.
+- Full HIJAZ ONE Definition of Done remains **NOT SATISFIED**.
