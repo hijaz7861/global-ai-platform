@@ -1239,3 +1239,14 @@ PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a 
 - Exact code-head Run [#46281390793](https://github.com/hijaz7861/global-ai-platform/actions/runs/46281390793) passed **5/5 jobs** on `c99480ff5f16981f4e412494ee252b78df30e1e3`: Python 3.11/3.12/3.13 each **505 passed / 31 skipped** (111–112 warnings), PostgreSQL 16 **31 passed / 3 warnings**, and the dependency-audit job reported **no known vulnerabilities**. Bandit completed with existing B108 `nosec` notices.
 - PR #84 remains Draft/unmerged and stacked on PR #83. Its latest branch tip is documentation-only commit `cc4971ab8130f033891e8baa0889b6e490f82d6f`; the CI result above is for the tested code commit, not the later documentation commit.
 - Master remains at `11ad7da84e73126a450cb0d194e4859b90263a4a`; candidate migrations through `0050_ai_agent_checkpoints` remain on the unmerged stacked PR chain. No production deployment, provider activation, backup/restore, or Hatchable export/import is claimed.
+
+
+## Verified continuation — quarantine-first file registry (2026-12-01)
+
+- Added Draft PR #85, stacked on PR #84, with a tenant-scoped stored-object registry and private upload API. Candidate migration head advances from \x600050_ai_agent_checkpoints\x60 to \x600051_stored_objects\x60; master remains at \x600034_postgres_approval_nonces\x60.
+- Organization-scoped object metadata is tied by a composite database foreign key to the uploader's exact organization membership. Organization membership does not grant file sharing; only the uploader can read or delete the object.
+- Uploads use opaque random keys, byte-based format detection, a 25 MiB streaming limit and allowlisted audit metadata. The API never returns object keys or records filenames/file bytes in audit events.
+- Storage and scanner implementations must be injected by the host. With no storage backend, endpoints return 503. With no scanner or a failing scanner, uploads remain quarantined and downloads are denied. Only a trusted scanner's clean verdict allows attachment downloads.
+- Deletion first persists \x60delete_pending\x60 to block reads, then performs provider deletion; retries are idempotent.
+- Draft PR #85 current head is \x60d3db871d6f7092193003443ececc9b94b84daf89\x60. GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358) is in progress on that exact head; no CI success is claimed yet. The earlier run on the initial PR commit was cancelled by GitHub when the branch advanced.
+- Remaining: real malware scanner, quota/rate limiting, encryption-at-rest/KMS, resource-specific attachment authorization/sharing, retention/legal hold, background cleanup of abandoned delete-pending rows, backup/restore, disposable S3 tests and independent-host rehearsal. No Hatchable data or media has been exported or modified.
