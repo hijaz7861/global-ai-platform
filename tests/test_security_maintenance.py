@@ -21,6 +21,7 @@ from app.models import (
     RefreshToken,
     TokenRevocation,
     utc_now,
+    User,
 )
 
 
@@ -31,6 +32,7 @@ def client(monkeypatch):
     Base.metadata.create_all(bind=engine)
     monkeypatch.setattr(settings, "secret_key", "test-only-signing-key-not-for-production")
     monkeypatch.setattr(settings, "platform_admin_emails", "platform-admin@example.com")
+    monkeypatch.setattr(settings, "require_email_verification", False)
 
     def override_get_db():
         db = sessions()
@@ -62,6 +64,32 @@ def register_login(client: TestClient, email: str) -> tuple[str, dict[str, str]]
 
 def test_cleanup_removes_expired_records_but_preserves_live_refresh_families(client):
     _, admin = register_login(client, "platform-admin@example.com")
+
+    # An email allowlist match alone must not authorize privileged maintenance.
+    db = client.testing_sessions()
+    try:
+        admin_user = db.scalar(select(User).where(User.email == "platform-admin@example.com"))
+        assert admin_user is not None and not admin_user.email_verified
+    finally:
+        db.close()
+    admin_headers = {"Authorization": admin["Authorization"]}
+    assert client.post(
+        "/api/v1/platform/security/cleanup-expired-tokens", headers=admin_headers
+    ).status_code == 403
+    assert client.post(
+        "/api/v1/platform/orders/expire-pending", headers=admin_headers
+    ).status_code == 403
+
+    # Simulate successful out-of-band email verification for the positive path.
+    db = client.testing_sessions()
+    try:
+        admin_user = db.scalar(select(User).where(User.email == "platform-admin@example.com"))
+        assert admin_user is not None
+        admin_user.email_verified = True
+        db.commit()
+    finally:
+        db.close()
+
     _, target = register_login(client, "cleanup-target@example.com")
     _, regular = register_login(client, "regular-user@example.com")
 
