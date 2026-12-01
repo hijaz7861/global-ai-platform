@@ -25,6 +25,11 @@ def is_platform_admin(email: str) -> bool:
     return email.strip().lower() in allowed
 
 
+def require_verified_platform_admin(user: User) -> None:
+    if not user.email_verified or not is_platform_admin(user.email):
+        raise HTTPException(status_code=403, detail="Verified platform administrator required")
+
+
 @router.post(
     "/organizations/{organization_id}/supplier-profile",
     response_model=SupplierProfileResponse,
@@ -121,9 +126,12 @@ def update_supplier_profile(
 def submit_supplier_profile(
     organization_id: str,
     membership: Annotated[Membership, Depends(require_membership)],
+    user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> SupplierProfileResponse:
     require_owner_or_admin(membership)
+    if not user.email_verified:
+        raise HTTPException(status_code=403, detail="Verified email required before supplier submission")
     profile = db.scalar(select(SupplierProfile).where(SupplierProfile.organization_id == membership.organization_id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Supplier profile not found")
@@ -151,8 +159,7 @@ def list_supplier_submissions(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[SupplierProfileResponse]:
-    if not is_platform_admin(user.email):
-        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    require_verified_platform_admin(user)
     profiles = db.scalars(
         select(SupplierProfile)
         .where(SupplierProfile.status == profile_status)
@@ -173,8 +180,7 @@ def review_supplier_submission(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> SupplierProfileResponse:
-    if not is_platform_admin(user.email):
-        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    require_verified_platform_admin(user)
     profile = db.scalar(select(SupplierProfile).where(SupplierProfile.id == profile_id))
     if profile is None:
         raise HTTPException(status_code=404, detail="Supplier submission not found")
