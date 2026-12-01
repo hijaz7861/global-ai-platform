@@ -202,7 +202,9 @@ async def upload_file(
         scan_status=scan_status,
     )
     db.add(item)
-    record_audit_event(
+    try:
+        db.flush()
+        record_audit_event(
         db,
         actor_user_id=user.id,
         organization_id=organization_id,
@@ -215,8 +217,7 @@ async def upload_file(
             "scan_status": scan_status,
             "scope": "organization" if organization_id else "user",
         },
-    )
-    try:
+        )
         db.commit()
     except Exception:
         db.rollback()
