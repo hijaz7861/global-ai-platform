@@ -51,3 +51,8 @@ This branch is the reviewable foundation for the **Global AI Platform**. Project
 ## Release principle
 
 A feature is not complete merely because a route or document exists. Mark it complete only after implementation, focused tests, regression tests, and relevant PostgreSQL integration evidence pass. CI success is not a production-readiness certification.
+
+
+## Verified continuation — 2026-12-01
+
+The latest verified security continuation is recorded in the architecture addendum. Current master remains `11ad7da84e73126a450cb0d194e4859b90263a4a` with migration head `0034_postgres_approval_nonces`; the unmerged role/vertical/runtime/file candidate chain reaches `0051_stored_objects`. Draft PR #86 adds verified-email checks to supplier onboarding/moderation and platform maintenance. Its exact-head Run #46688033659 is in progress; the dependency audit, Bandit, PostgreSQL migration/schema checks, and Python lint/compile/migration steps have passed, while Python test suites are still running. Do not mark this change CI-passed until that run completes successfully. The full Definition of Done remains **NOT SATISFIED**. No PR merge, production deployment, live Hatchable change, export/import, secret change, provider activation, paid service, domain purchase or production data deletion occurred.
