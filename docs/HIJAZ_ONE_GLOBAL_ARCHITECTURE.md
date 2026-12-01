@@ -1250,3 +1250,12 @@ PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a 
 - Deletion first persists \x60delete_pending\x60 to block reads, then performs provider deletion; retries are idempotent.
 - Draft PR #85 current head is \x60d3db871d6f7092193003443ececc9b94b84daf89\x60. GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358) is in progress on that exact head; no CI success is claimed yet. The earlier run on the initial PR commit was cancelled by GitHub when the branch advanced.
 - Remaining: real malware scanner, quota/rate limiting, encryption-at-rest/KMS, resource-specific attachment authorization/sharing, retention/legal hold, background cleanup of abandoned delete-pending rows, backup/restore, disposable S3 tests and independent-host rehearsal. No Hatchable data or media has been exported or modified.
+
+
+### CI result update — 2026-12-01
+
+- Draft PR #85 code commit \x60d3db871d6f7092193003443ececc9b94b84daf89\x60 was verified by GitHub Actions Run [#46683441358](https://github.com/hijaz7861/global-ai-platform/actions/runs/46683441358): SUCCESS, 5/5 jobs.
+- Python 3.11/3.12/3.13 each: 513 passed / 32 skipped (112–113 warnings); PostgreSQL 16: 32 passed / 3 warnings.
+- Dependency audit, Bandit, Ruff, Python compilation, SQLite and PostgreSQL migration/schema checks passed. Existing B108 \x60nosec\x60 notices and framework/deprecation warnings remain.
+- The initial PR-open run on the pre-fix commit was cancelled when the branch advanced; the completed run above verifies the final code commit before this documentation-only update.
+- PR #85 remains Draft and unreviewed. No provider, scanner, backup, production host, or Hatchable export/import was configured or exercised.
