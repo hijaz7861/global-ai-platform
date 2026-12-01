@@ -1259,3 +1259,14 @@ PR #83's latest branch tip is now `db6b5327833719267660a8fbf09944cd4297b8d9`, a 
 - Dependency audit, Bandit, Ruff, Python compilation, SQLite and PostgreSQL migration/schema checks passed. Existing B108 `nosec` notices and framework/deprecation warnings remain.
 - The initial PR-open run on the pre-fix commit was cancelled when the branch advanced; the completed run above verifies the final code commit before this documentation-only update.
 - PR #85 remains Draft and unreviewed. No provider, scanner, backup, production host, or Hatchable export/import was configured or exercised.
+
+## Hatchable Version 40 read-only inventory — 2026-12-01
+
+The live Hatchable project is active at Version 40. A structural, read-only inventory is now documented in [HATCHABLE_V40_READONLY_INVENTORY.md](HATCHABLE_V40_READONLY_INVENTORY.md):
+
+- 46 PostgreSQL tables, 75 project files, 25 API functions, 34 public/static files and 14 SQL migrations.
+- Read-only aggregate counts across all 46 tables returned 17 current rows: 3 users, 1 supplier, 2 audit events and 11 configuration/plan rows; the remaining business tables currently report zero. No row contents were read.
+- The current admin-only backup function exports 17 of 46 tables, has no paired import endpoint in the deployed function inventory, and exports media metadata/storage keys but not media bytes. It is not a complete backup or migration package.
+- The existing media upload accepts image/video formats up to 15 MiB and is not a malware scanner. Property private addresses and document keys are omitted from the public property query; preserve this separation.
+- hatchable.toml marks engagement_leads, engagement_messages and engagement_unsubscribe_tokens public read/write for scheduler access. User-facing route gates were verified, but direct table-client exposure was not tested; this remains a high-priority access-policy review item requiring an isolated clone.
+- No Hatchable file, table, row, deployment, secret or setting was changed. No export/import was executed. The live application remains untouched until the staged export/import and reconciliation gate is approved and tested.
