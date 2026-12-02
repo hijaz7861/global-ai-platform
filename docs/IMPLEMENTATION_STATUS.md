@@ -104,3 +104,13 @@ A feature is not complete merely because a route or document exists. Mark it com
 - Dependency audit and Bandit job succeeded; dependency audit reported no known issues. Existing Bandit B108 `nosec` notices remain.
 - Ruff lint, Python compilation, SQLite migration checks, PostgreSQL migration upgrade and schema checks all passed.
 - The branch tip after this documentation-only `[skip ci]` update is not the tested code commit. No CI result is claimed for the documentation commit.
+
+## Construction resource file attachments — Draft PR #87 (2026-12-02)
+
+- Adds Alembic revision 0052_stored_object_attachments after 0051_stored_objects.
+- Adds a private attachment relation for construction projects and BOQ lines only. The relation is tenant-scoped, unique per file/resource pair, and the database requires the attaching actor to be a current member of the same organization.
+- Attach/detach is restricted to the project creator or organization owner/admin and requires the active, verified construction_provider entitlement in the exact organization.
+- Reads are limited to active construction-role members of the same organization. Files remain non-public; only a trusted clean scanner verdict permits attachment.
+- File and project organization IDs must match. A project attachment listing includes direct project and BOQ-line attachments. Deleting a stored object removes its attachment links after storage deletion succeeds.
+- Negative tests cover missing role, wrong tenant, non-manager attachment, quarantined files, user-scoped cross-organization attachment, unsupported resource types and PostgreSQL membership/resource-type constraints.
+- This does not enable property, education or workforce attachments, public sharing, a malware provider, S3 credentials, production deployment or Hatchable data transfer. Exact-head CI and owner review are still required.

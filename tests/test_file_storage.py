@@ -11,7 +11,10 @@ from app.api.routes import files as file_routes
 from app.core.config import settings
 from app.db import Base, get_db
 from app.main import app
-from app.models import AuditEvent, Membership, User
+from app.models import (
+    AuditEvent, Membership, RoleDefinition, StoredObjectAttachment,
+    User, UserRoleEntitlement, utc_now,
+)
 from app.storage import LocalFilesystemObjectStorage
 
 PDF = b"%PDF-1.7\nHIJAZ ONE test document\n"
@@ -33,6 +36,18 @@ def file_client(tmp_path, monkeypatch):
 
     sessions = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=engine)
+    with sessions() as db:
+        db.add(RoleDefinition(
+            role_key="construction_provider",
+            display_name="Construction Service Provider",
+            description="Construction project access",
+            min_age=18,
+            fee_amount_minor=0,
+            fee_currency="PKR",
+            requires_review=True,
+            is_active=True,
+        ))
+        db.commit()
     monkeypatch.setattr(settings, "secret_key", "test-only-signing-key-not-for-production")
     monkeypatch.setattr(settings, "require_email_verification", True)
 
@@ -292,3 +307,240 @@ def test_file_endpoints_fail_closed_when_storage_is_not_configured(
     app.state.object_storage = None
     response = upload(client, token)
     assert response.status_code == 503
+
+
+
+def _grant_construction_role(sessions, email: str, organization_id: str) -> None:
+    with sessions() as db:
+        user = db.scalar(select(User).where(User.email == email))
+        assert user is not None
+        db.add(UserRoleEntitlement(
+            user_id=user.id,
+            role_key="construction_provider",
+            organization_id=organization_id,
+            status="active",
+            payment_status="not_required",
+            fee_amount_minor=0,
+            fee_currency="PKR",
+            age_verified=True,
+            activated_at=utc_now(),
+        ))
+        db.commit()
+
+
+def _create_construction_project(client, token: str, organization_id: str) -> str:
+    headers = {"Authorization": f"Bearer {token}"}
+    created_client = client.post(
+        f"/api/v1/organizations/{organization_id}/construction/clients",
+        headers=headers,
+        json={"display_name": "Attachment test client", "city": "Mianwali"},
+    )
+    assert created_client.status_code == 201, created_client.text
+    project = client.post(
+        f"/api/v1/organizations/{organization_id}/construction/projects",
+        headers=headers,
+        json={
+            "client_id": created_client.json()["id"],
+            "title": "Attachment test project",
+            "work_type": "grey_structure",
+            "contract_type": "labour_material",
+            "contract_amount_minor": 250000,
+            "currency": "PKR",
+        },
+    )
+    assert project.status_code == 201, project.text
+    return project.json()["id"]
+
+
+def test_clean_project_attachment_is_visible_only_to_active_organization_role(
+    file_client, verified_user_factory
+):
+    client, sessions, _storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "project-file-owner@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Project file organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+    project_id = _create_construction_project(client, owner_token, organization_id)
+
+    uploaded = upload(client, owner_token, organization_id=organization_id)
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+    attachment_id = attached.json()["attachment_id"]
+    assert attached.json()["scan_status"] == "clean"
+    assert "object_key" not in attached.json()
+
+    member_email = "project-file-member@example.com"
+    member_token = verified_user_factory(client, member_email)
+    with sessions() as db:
+        member = db.scalar(select(User).where(User.email == member_email))
+        assert member is not None
+        db.add(Membership(
+            user_id=member.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, member_email, organization_id)
+    member_headers = {"Authorization": f"Bearer {member_token}"}
+
+    listed = client.get(
+        f"/api/v1/organizations/{organization_id}/construction/projects/{project_id}/attachments",
+        headers=member_headers,
+    )
+    assert listed.status_code == 200, listed.text
+    assert [item["attachment_id"] for item in listed.json()] == [attachment_id]
+    metadata = client.get(f"/api/v1/me/files/{object_id}", headers=member_headers)
+    assert metadata.status_code == 200
+    downloaded = client.get(
+        f"/api/v1/me/files/{object_id}/content", headers=member_headers
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == PDF
+
+    with sessions() as db:
+        entitlement = db.scalar(
+            select(UserRoleEntitlement).where(
+                UserRoleEntitlement.user_id == db.scalar(
+                    select(User.id).where(User.email == member_email)
+                ),
+                UserRoleEntitlement.role_key == "construction_provider",
+                UserRoleEntitlement.organization_id == organization_id,
+            )
+        )
+        assert entitlement is not None
+        entitlement.status = "revoked"
+        db.commit()
+    assert client.get(
+        f"/api/v1/organizations/{organization_id}/construction/projects/{project_id}/attachments",
+        headers=member_headers,
+    ).status_code == 403
+    assert client.get(
+        f"/api/v1/me/files/{object_id}/content", headers=member_headers
+    ).status_code == 404
+
+    deleted = client.delete(
+        f"/api/v1/me/files/{object_id}", headers=owner_headers
+    )
+    assert deleted.status_code == 204
+    assert client.get(
+        f"/api/v1/organizations/{organization_id}/construction/projects/{project_id}/attachments",
+        headers=owner_headers,
+    ).json() == []
+
+
+def test_project_attachments_deny_wrong_tenant_missing_role_and_non_manager(
+    file_client, verified_user_factory
+):
+    client, sessions, _storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "project-file-owner-two@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Project file access organization"},
+    )
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+    project_id = _create_construction_project(client, owner_token, organization_id)
+
+    member_email = "project-file-no-role@example.com"
+    member_token = verified_user_factory(client, member_email)
+    with sessions() as db:
+        member = db.scalar(select(User).where(User.email == member_email))
+        db.add(Membership(
+            user_id=member.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    member_headers = {"Authorization": f"Bearer {member_token}"}
+    route = (
+        f"/api/v1/organizations/{organization_id}/construction/projects/"
+        f"{project_id}/attachments"
+    )
+    assert client.get(route, headers=member_headers).status_code == 403
+
+    _grant_construction_role(sessions, member_email, organization_id)
+    member_file = upload(
+        client, member_token, filename="member-note.pdf", organization_id=organization_id
+    )
+    assert member_file.status_code == 201, member_file.text
+    denied_attach = client.post(
+        f"/api/v1/me/files/{member_file.json()['id']}/attachments",
+        headers=member_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert denied_attach.status_code == 403
+
+    outsider_email = "project-file-outsider@example.com"
+    outsider_token = verified_user_factory(client, outsider_email)
+    outsider_headers = {"Authorization": f"Bearer {outsider_token}"}
+    other_org = client.post(
+        "/api/v1/organizations",
+        headers=outsider_headers,
+        json={"name": "Other project file organization"},
+    )
+    other_org_id = other_org.json()["id"]
+    _grant_construction_role(sessions, outsider_email, other_org_id)
+    assert client.get(route, headers=outsider_headers).status_code == 404
+
+
+def test_project_attachment_rejects_quarantine_wrong_scope_and_unknown_resource(
+    file_client, verified_user_factory
+):
+    client, sessions, _storage = file_client
+    owner_email = "project-file-owner-three@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Project file scope organization"},
+    )
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+    project_id = _create_construction_project(client, owner_token, organization_id)
+
+    app.state.file_scanner = None
+    quarantined = upload(
+        client, owner_token, filename="quarantined.pdf", organization_id=organization_id
+    )
+    assert quarantined.status_code == 201
+    denied_quarantine = client.post(
+        f"/api/v1/me/files/{quarantined.json()['id']}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert denied_quarantine.status_code == 423
+
+    app.state.file_scanner = CleanScanner()
+    user_scoped = upload(client, owner_token, filename="private.pdf")
+    assert user_scoped.status_code == 201
+    denied_scope = client.post(
+        f"/api/v1/me/files/{user_scoped.json()['id']}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert denied_scope.status_code == 409
+
+    unsupported = client.post(
+        f"/api/v1/me/files/{user_scoped.json()['id']}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "property_listing", "resource_id": project_id},
+    )
+    assert unsupported.status_code == 422
+
+    with sessions() as db:
+        assert db.scalar(select(StoredObjectAttachment)) is None
