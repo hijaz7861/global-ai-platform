@@ -113,4 +113,12 @@ A feature is not complete merely because a route or document exists. Mark it com
 - Reads are limited to active construction-role members of the same organization. Files remain non-public; only a trusted clean scanner verdict permits attachment.
 - File and project organization IDs must match. A project attachment listing includes direct project and BOQ-line attachments. Deleting a stored object removes its attachment links after storage deletion succeeds.
 - Negative tests cover missing role, wrong tenant, non-manager attachment, quarantined files, user-scoped cross-organization attachment, unsupported resource types and PostgreSQL membership/resource-type constraints.
-- This does not enable property, education or workforce attachments, public sharing, a malware provider, S3 credentials, production deployment or Hatchable data transfer. Exact-head CI and owner review are still required.
+- This does not enable property, education or workforce attachments, public sharing, a malware provider, S3 credentials, production deployment or Hatchable data transfer. Owner review remains required.
+
+### Exact-head CI verification — PR #87
+
+- Code commit 84deb883a4e09e5984704684f8093f341c4fd206 passed GitHub Actions Run [#46921308517](https://github.com/hijaz7861/global-ai-platform/actions/runs/46921308517): SUCCESS, 5/5 jobs.
+- Python 3.11: 517 passed / 33 skipped / 112 warnings. Python 3.12 and 3.13: 517 passed / 33 skipped / 113 warnings each.
+- PostgreSQL 16 integration: 33 passed / 3 warnings. The new attachment membership-FK and resource-type check-constraint negative tests executed in this job.
+- Ruff lint, Python compilation, SQLite migration upgrade/Alembic check, PostgreSQL migration/schema check, dependency audit and Bandit all succeeded. Dependency audit reported no known vulnerabilities.
+- This CI result applies to the code commit above. The following documentation-only commit is marked [skip ci] and is not separately CI-tested. PR #87 remains Draft/unmerged and has no owner review.
