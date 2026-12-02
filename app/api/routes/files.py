@@ -19,8 +19,8 @@ from app.audit import record_audit_event
 from app.db import get_db
 from app.file_scanning import ContentScanner
 from app.models import (
-    ConstructionBoqItem, ConstructionProject, Membership, StoredObject,
-    StoredObjectAttachment, User, UserRoleEntitlement, utc_now,
+    ConstructionBoqItem, ConstructionProject, Membership, RoleDefinition,
+    StoredObject, StoredObjectAttachment, User, UserRoleEntitlement, utc_now,
 )
 from app.storage import ObjectStorage
 
@@ -217,11 +217,18 @@ def _resolve_construction_project(
         locked_entitlement = db.scalar(
             select(UserRoleEntitlement)
             .where(UserRoleEntitlement.id == entitlement.id)
+            .execution_options(populate_existing=True)
             .with_for_update()
         )
-        if locked_entitlement is None:
+        locked_role = db.scalar(
+            select(RoleDefinition)
+            .where(RoleDefinition.role_key == "construction_provider")
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        if locked_entitlement is None or locked_role is None:
             raise HTTPException(status_code=403, detail="Active construction role required")
-        # Recheck lifecycle/payment/age/expiry after acquiring the row lock.
+        # Refresh identity-map state under lock, then recheck lifecycle/payment/age/expiry.
         require_active_role(
             "construction_provider", organization_scoped=True
         )(user, db, project.organization_id)
