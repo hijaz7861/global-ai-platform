@@ -122,3 +122,11 @@ A feature is not complete merely because a route or document exists. Mark it com
 - PostgreSQL 16 integration: 33 passed / 3 warnings. The new attachment membership-FK and resource-type check-constraint negative tests executed in this job.
 - Ruff lint, Python compilation, SQLite migration upgrade/Alembic check, PostgreSQL migration/schema check, dependency audit and Bandit all succeeded. Dependency audit reported no known vulnerabilities.
 - This CI result applies to the code commit above. The following documentation-only commit is marked [skip ci] and is not separately CI-tested. PR #87 remains Draft/unmerged and has no owner review.
+
+
+### Final concurrency refresh follow-up — 2026-12-02
+
+- Follow-up code commit c8eb595b83b71f462dde101ca4e46bf05eb292d0 refreshes the locked entitlement and role-definition ORM identity-map state before the second authorization check. This closes the stale-session-state gap in the row-lock recheck.
+- The earlier exact-head Run #46921308517 passed 5/5 jobs on code commit 84deb883a4e09e5984704684f8093f341c4fd206; it does not cover the later concurrency-refresh commit.
+- No GitHub Actions run is currently visible for c8eb595b83b71f462dde101ca4e46bf05eb292d0. The branch run inventory contains only Run #46921308517 on the earlier code SHA. No CI pass is claimed for the follow-up.
+- A local test environment was unavailable. The follow-up remains Draft and requires an exact-head CI run plus owner review before merge.
