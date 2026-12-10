@@ -77,3 +77,38 @@ Release is blocked until every applicable item has direct evidence:
 6. Continue missing verticals, commerce, AI controls and portable-host release gates.
 
 **Current decision:** NOT RELEASE READY. This document is a canonical master-branch baseline proposal, not owner approval, migration approval, production readiness or a deployment instruction.
+
+## 8. Fresh repository audit — 2026-12-10
+
+This section supersedes earlier queue assumptions where the live GitHub metadata below differs. It is an audit of public repository metadata and PR records, not a local test or release certification.
+
+### Canonical state
+- Repository default branch remains `master`; latest commit remains `11ad7da84e73126a450cb0d194e4859b90263a4a`.
+- The canonical architecture document in this PR is still not present on `master`; PR #89 remains Draft and unmerged.
+- Master migration directory is `migrations/versions`. Its current master lineage is the 0001–0034 chain; PR candidate revisions must not be treated as applied.
+
+### Consolidated role/vertical candidate
+- PR #69 is the current consolidated integration candidate and targets `master` directly. Its current PR head is `0d65de4b80081a5096a31bf446035fbd4099383e`, not the older `12786917...` SHA mentioned in an earlier PR-body verification note.
+- The exact current PR head has a completed successful workflow run [#45855196934](https://github.com/hijaz7861/global-ai-platform/actions/runs/45855196934), whose GitHub run record identifies that exact head SHA and PR #69. This run is dated 2026-11-26; it is not fresh evidence of a new run on 2026-12-10 and must not be represented as such.
+- PR #69 declares candidate migrations `0035_role_entitlements` → `0036_transport_marketplace` → `0037_construction_operations` → `0038_construction_quotes` → `0039_construction_cashbook`. These are candidate revisions on the PR branch, not master migrations.
+- PR #69 remains Draft/unmerged. No inline review threads were returned. Its successful CI does not constitute owner approval, real-database upgrade rehearsal, backup/restore evidence or release authorization.
+
+### Separate role refresh candidate
+- PR #63 remains a separate Draft/unmerged integration candidate with head `fe01c3bebd8b6dfc383ad0754de4b379da8abec9`. Its base is an older commit (`5add4c1...`), not the current master SHA. Its earlier successful workflow run cannot be used as proof that PR #69 or any downstream PR has passed.
+- PR #63's description documents a role migration `0035_role_entitlements` from its own refreshed base. Do not combine that migration file independently with PR #69's 0035. Select and review one canonical role implementation, then reconcile dependent verticals against its exact migration parentage.
+
+### Downstream dependency order (candidate only)
+- PR #69 is the safest currently documented integration anchor because it targets current master directly and contains the role + supplier + transport + construction foundation.
+- PRs #70–#81, #83–#87 are separate or stacked candidates. Their branch ancestry, file overlap, migration revisions and exact-head workflow results must be checked individually before integration. PR number order alone is not a dependency graph.
+- PR #87's current head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c` has no workflow run returned for its exact head in this audit. Earlier CI on another SHA is not transferable.
+- PR #20 MCP still lacks authenticated Streamable HTTP POST evidence for initialize, tools/list and tools/call.
+- No PR was merged, no workflow was re-run, and no production/Hatchable data was accessed or changed during this audit.
+
+### Next safe engineering action
+1. Review PR #69's current diff and all migrations 0035–0039 against master 0034, including SQLite/PostgreSQL dialect behavior and downgrade safety.
+2. Inspect the exact PR #69 run's job matrix/logs and verify which checks it actually executed; preserve its date and SHA in all claims.
+3. Compare PR #63 and PR #69 role models/tests, then document a single selected source of truth without merging either.
+4. Reconcile one downstream PR at a time onto the selected base; run focused tests locally or in an authorized environment before spending Actions minutes.
+5. Keep all candidates Draft until owner review, existing-database upgrade rehearsal, restore and the remaining release gates pass.
+
+**Audit outcome:** repository remains NOT RELEASE READY. The migration 0035–0039 sequence is a PR #69 candidate chain only; master remains at 0034. No migration was executed.
