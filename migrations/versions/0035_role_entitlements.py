@@ -65,8 +65,8 @@ def upgrade() -> None:
     op.create_table(
         "role_entitlement_events",
         sa.Column("id", sa.String(length=36), primary_key=True),
-        sa.Column("entitlement_id", sa.String(length=36), nullable=False),
-        sa.Column("actor_user_id", sa.String(length=36), nullable=True),
+        sa.Column("entitlement_id", sa.String(length=36), sa.ForeignKey("user_role_entitlements.id", ondelete="RESTRICT"), nullable=False),
+        sa.Column("actor_user_id", sa.String(length=36), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
         sa.Column("event_type", sa.String(length=64), nullable=False),
         sa.Column("details", sa.JSON(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
