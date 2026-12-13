@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy import create_engine, delete, event, select, update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
@@ -27,6 +27,11 @@ _TEST_SESSION_FACTORY = None
 def client(monkeypatch):
     global _TEST_SESSION_FACTORY
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(connection, _record):
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
     TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     Base.metadata.create_all(bind=engine)
     with engine.begin() as connection:
@@ -679,3 +684,19 @@ def test_active_role_dependency_locks_entitlement_and_role_rows(
         assert "organization_id =" in compiled[0]
     else:
         assert "organization_id IS NULL" in compiled[0]
+
+
+
+def test_role_entitlement_event_rejects_orphan_entitlement_reference(client):
+    from uuid import uuid4
+
+    with _TEST_SESSION_FACTORY() as db:
+        db.add(RoleEntitlementEvent(
+            entitlement_id=str(uuid4()),
+            actor_user_id=None,
+            event_type="tampered_orphan",
+            details={"source": "negative-test"},
+        ))
+        with pytest.raises(IntegrityError):
+            db.flush()
+        db.rollback()
