@@ -301,7 +301,7 @@ def test_admin_can_suspend_reinstate_and_revoke_role(client):
 
 
 
-def test_role_entitlement_events_are_immutable_and_survive_entitlement_deletion(client):
+def test_role_entitlement_events_are_immutable_and_block_entitlement_deletion(client):
     token = register(client, "audit-history@example.com")
     application = client.post(
         "/api/v1/me/role-entitlements",
@@ -319,10 +319,17 @@ def test_role_entitlement_events_are_immutable_and_survive_entitlement_deletion(
         )
         assert event is not None
         event_id = event.id
-        db.delete(db.get(UserRoleEntitlement, entitlement_id))
-        db.commit()
+
+        # Audit rows are immutable and reference their entitlement with RESTRICT.
+        # Physical entitlement deletion must therefore fail; lifecycle changes
+        # (revoke/expire) are the supported way to retire an entitlement.
+        with pytest.raises(IntegrityError):
+            db.delete(db.get(UserRoleEntitlement, entitlement_id))
+            db.commit()
+        db.rollback()
 
     with _TEST_SESSION_FACTORY() as check_db:
+        assert check_db.get(UserRoleEntitlement, entitlement_id) is not None
         assert check_db.get(RoleEntitlementEvent, event_id) is not None
         with pytest.raises(IntegrityError):
             check_db.execute(
