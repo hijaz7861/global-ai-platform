@@ -48,7 +48,7 @@ The current migration establishes the entitlement system and reusable authorizat
 - Age verification is an administrator attestation; no identity-document or biometric verification provider is integrated.
 - Role definitions are currently a platform-level catalogue. Country-specific fee policies and organization-scoped role entitlements need an additional policy layer before multi-country commercial launch.
 - Existing Hatchable profiles are not automatically imported or activated. A reviewed mapping and user/organization reconciliation is required.
-- Database triggers reject application-level UPDATE/DELETE of entitlement event rows on SQLite and PostgreSQL. Production database roles must still prevent privileged trigger removal or bypass.
+- Database triggers reject application-level UPDATE/DELETE of entitlement event rows on SQLite and PostgreSQL. Event `entitlement_id` is a non-null foreign key to `user_role_entitlements.id` with `ON DELETE RESTRICT`; `actor_user_id` is a nullable foreign key to `users.id` with `ON DELETE SET NULL`, preserving the event while allowing actor-reference anonymization. Production database roles must still prevent privileged trigger removal or bypass.
 
 
 ## Concurrent administration safety — 2026-11-18
@@ -79,3 +79,8 @@ This remains a Draft review candidate. Exact-head CI, empty-database and
 upgrade-path migration checks, owner review, and endpoint-by-endpoint
 authorization coverage remain required. No production data, live Hatchable
 application, credentials, or external provider was touched.
+
+
+## Audit reference integrity — 2026-12-15
+
+The current Draft PR #69 candidate migration and ORM mapping enforce referential integrity for role-entitlement events: an event cannot reference a nonexistent entitlement; an entitlement with events cannot be physically deleted; deleting an actor sets the event actor reference to NULL without deleting the event. The negative orphan-reference test was added with SQLite foreign-key enforcement enabled. Exact-head GitHub Actions run [#49323954458](https://github.com/hijaz7861/global-ai-platform/actions/runs/49323954458) passed all five jobs on code head `fffc265d092edfca682ad153ba80ef72207fe18f` (Python 3.11/3.12/3.13, PostgreSQL integration, dependency audit). A documentation-only follow-up is not represented by that code-head run. The migration remains unmerged and must be reconciled with the competing `0035_role_entitlements` revision before integration.
