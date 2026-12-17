@@ -112,3 +112,24 @@ This section supersedes earlier queue assumptions where the live GitHub metadata
 5. Keep all candidates Draft until owner review, existing-database upgrade rehearsal, restore and the remaining release gates pass.
 
 **Audit outcome:** repository remains NOT RELEASE READY. The migration 0035–0039 sequence is a PR #69 candidate chain only; master remains at 0034. No migration was executed.
+
+
+## 2026-12-17 scheduled engineering audit — exact current GitHub state
+
+Repository metadata and refs were fetched directly from GitHub on 2026-12-17:
+- Default branch is still `master`, at `11ad7da84e73126a450cb0d194e4859b90263a4a`; the master ref was independently fetched. The repository's default-branch architecture document path still returns 404, so this canonical document remains on Draft PR #89 and is not yet part of master.
+- There are 45 open pull requests. The active integration chain is highly stacked; PR #87 is based on PR #86, #86 on #85, #85 on #84, and #84 on #83. These are not independent master-based branches.
+- PR #22 is confirmed open, Draft and unmerged (head `34bd2027845ea3fd55a041a5e05d616798d232a4`). PR #20 is open/Draft/unmerged. PR #23 is open/Draft/unmerged and reports mergeability false. Do not treat the original baseline assumptions as merged.
+- PR #69 is open/Draft/unmerged, targets master directly, and current head is `c923b4aa81c17e8c25689a816e94c24749b52173`. Exact-head workflow run [#49582789719](https://github.com/hijaz7861/global-ai-platform/actions/runs/49582789719) is completed/success; all five jobs passed (dependency audit, PostgreSQL integration, Python 3.11/3.12/3.13). No inline review threads were returned.
+- PR #63 is open/Draft/unmerged, targets master directly, head `fe01c3bebd8b6dfc383ad0754de4b379da8abec9`. Exact-head workflow run [#44920981420](https://github.com/hijaz7861/global-ai-platform/actions/runs/44920981420) is completed/success; all five jobs passed. This is separate evidence for PR #63 only. No inline review threads were returned.
+- The two candidate files named `0035_role_entitlements.py` have the same revision and parent (`0035_role_entitlements` / `0034_postgres_approval_nonces`) but are not byte-equivalent. PR #69's version adds database foreign keys on `role_entitlement_events.entitlement_id` (RESTRICT) and `actor_user_id` (SET NULL); PR #63's inspected version declares those columns without foreign keys. Both include SQLite append-only triggers. This is a concrete schema divergence, not merely a duplicate filename. Do not select by PR number or merge both. PR #69 is the newer current-master candidate, but its full migration chain and downstream dependencies still require review and rehearsal.
+- PR #87 current head remains `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`; exact-head workflow lookup returned no runs. No CI pass is claimed for that head. Its inline review thread list was empty.
+- PR #89 head is `37c9a5e5e0a63ba42bdd0eb9004ae29919d774d2`; exact-head workflow run [#48612912241](https://github.com/hijaz7861/global-ai-platform/actions/runs/48612912241) completed successfully with all five jobs passing. PR #89 remains Draft/unmerged and has no inline review threads.
+
+### Revised safe integration decision
+1. Treat PR #69's migration 0035 as the preferred review candidate because it is based directly on current master and includes the stronger event foreign keys. This is a review preference, not approval or merge authorization.
+2. Retain PR #63 as a comparison source only. Before integration, compare all models, API behavior, tests, indexes, constraints, and migration downgrade paths; explicitly reconcile the FK divergence in tests for both SQLite and PostgreSQL.
+3. Do not rebase or merge the stacked PR #83–#87 chain blindly. First validate each parent and migration head in sequence, starting at PR #83, then #84, #85, #86 and #87. The current #87 head has no exact-head CI evidence.
+4. Run no redundant workflow in this audit; the three successful exact-head runs above were read-only fetched evidence. No application code or migration was changed, no database was migrated, and no production/Hatchable system was accessed.
+
+**Current release gate:** NOT RELEASE READY. Master remains at migration 0034; role/vertical migrations remain candidate-only. Authenticated MCP verification, full portable runtime/backup rehearsal, Hatchable export/import reconciliation, and owner review remain outstanding.
