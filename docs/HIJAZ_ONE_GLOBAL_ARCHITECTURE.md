@@ -73,3 +73,17 @@ Release remains blocked until every applicable item has direct evidence:
 6. Continue missing verticals, commerce, AI controls and portable-host release gates.
 
 **Current decision: NOT RELEASE READY.** No PR merge, deployment, migration execution, Hatchable modification, production export/import, secret change, provider activation or domain purchase is authorized by this engineering run.
+
+
+## 2026-12-19 scheduled engineering audit
+
+- Repository metadata reconfirmed default branch `master`; PR #89 remains the only branch currently carrying this canonical architecture file. A fetch from the default branch returned 404, so this document is not yet part of master.
+- PR #69 remains open, Draft and unmerged, based on master SHA `11ad7da84e73126a450cb0d194e4859b90263a4a`. Its exact head is `c923b4aa81c17e8c25689a816e94c24749b52173`. Exact-head workflow run [#49582789719](https://github.com/hijaz7861/global-ai-platform/actions/runs/49582789719) was fetched again: completed SUCCESS. Job API confirms all five jobs succeeded, including dependency-audit, PostgreSQL migration/schema/integration, and Python 3.11/3.12/3.13 test jobs. This confirms the current PR #69 head only; it does not approve or merge the PR.
+- PR #69 has no submitted reviews and no inline review threads in the current review APIs. The role migration 0035 and downstream 0036–0039 remain candidate-only; master remains recorded at 0034. The separate PR #63 revision 0035 must not be combined with this chain.
+- PR #87 remains Draft/unmerged, based on PR #86, at head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`. Exact-head workflow lookup returned no runs and combined commit status returned no statuses. Its prior Run #46921308517 on `84deb88...` does not cover the subsequent code change `c8eb595...` or the current documentation tip. No submitted reviews or inline review threads were returned.
+- PR #87's current diff is limited to the file API/model, migration 0052, storage documentation/status and file/PostgreSQL/SQLite tests. The reviewed route code uses owner-scoped file lookup, same-organization checks, a clean scan verdict, construction-provider entitlement checks, and refreshed row state under lock for management operations. This source inspection is not a substitute for current-head tests or independent security review.
+- PR #20 remains Draft/unmerged. Authenticated Streamable HTTP POST interoperability for `initialize`, `tools/list`, and `tools/call` remains unverified; historical CI does not satisfy this protocol gate.
+- PR #22 and PR #23 remain open Draft/unmerged. PR #23 is an older standalone role branch and must not be integrated independently of the consolidated migration chain.
+- PR #89 remains Draft/unmerged. Review APIs returned no submitted reviews or inline review threads. This documentation commit is not claimed as CI-tested.
+
+No PR was merged, no production migration or deployment was performed, no live Hatchable data or media was exported or changed, no secrets or providers were configured, and no domain or paid service was purchased. Remaining blockers include current-head CI for PR #87, owner/code review, full stack reconciliation, authenticated MCP testing, portable backup/restore and independent-host rehearsal, and the complete Hatchable export/import reconciliation rehearsal.
