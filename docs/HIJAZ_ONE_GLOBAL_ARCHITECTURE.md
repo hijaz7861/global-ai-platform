@@ -113,3 +113,15 @@ No PR was merged, no production migration or deployment was performed, no live H
 - Review-thread queries for PR #89, #87 and #69 returned empty arrays; this is not owner approval. No independent review approval was inferred.
 
 **Current gate:** NOT RELEASE READY. Next work is to obtain exact-head CI for PR #87 and review its dependency stack, reconcile one migration graph from master 0034, and complete authenticated MCP plus portable backup/restore and Hatchable 46-table/object reconciliation rehearsals. The live Hatchable app remains untouched.
+
+
+## 2026-12-22 scheduled engineering audit
+
+- Repository API reconfirmed the canonical repository is public and its default branch is `master`. The current master commit remains `11ad7da84e73126a450cb0d194e4859b90263a4a`; the architecture document is still absent from master (default-branch contents lookup returned 404) and is present on this Draft PR branch.
+- PR #89 current head is `5904e84f98c39788ea76251fac5c1ee99e820f69`. Exact-head Actions lookup returned Run [#50845280251](https://github.com/hijaz7861/global-ai-platform/actions/runs/50845280251), completed successfully. The jobs endpoint independently confirms all five jobs succeeded: dependency-audit, postgres-integration, and Python 3.11, 3.12 and 3.13 tests. PostgreSQL migration application/schema verification and integration tests passed in that job. This validates the documentation branch head only; it does not imply merge, owner approval or production readiness.
+- PR #87 remains Draft/open/unmerged at `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`, based on `fix/hijaz-one-verified-supplier-review-20261201` at `eb879d3091a12fcc28fa846d12021aed46e6b134`. Exact-head workflow lookup still returns no run. Its prior successful Run #46921308517 belongs to earlier code commit `84deb883a4e09e5984704684f8093f341c4fd206`; follow-up code commit `c8eb595b83b71f462dde101ca4e46bf05eb292d0` and current documentation head are not covered by that run.
+- PR #69 remains Draft/unmerged; its successful Run #49582789719 applies only to its exact head `c923b4aa81c17e8c25689a816e94c24749b52173`. PR #20, #22 and #23 remain Draft/unmerged. No PR merge, retarget, rebase or deployment was performed.
+- Review-thread API returned empty arrays for #20, #23, #87 and #89; empty thread results are not approvals. No review approval is inferred.
+- Migration 0034 remains the latest numbered revision on master. Candidate migration sequences in unmerged PRs remain isolated and must be reconciled in dependency order; no candidate migration is considered deployed or part of master.
+
+**Decision remains NOT RELEASE READY.** The #89 documentation branch now has successful exact-head CI. The immediate code gate remains PR #87: obtain exact-head CI for its current code and its stacked dependencies before any merge consideration. Authenticated MCP Streamable HTTP POST verification, full Hatchable export/import reconciliation, portable backup/restore and independent-host rehearsal, and owner review remain outstanding. No Hatchable data, production state, secrets, paid services or domain registration were touched.
