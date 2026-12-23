@@ -544,3 +544,27 @@ def test_project_attachment_rejects_quarantine_wrong_scope_and_unknown_resource(
 
     with sessions() as db:
         assert db.scalar(select(StoredObjectAttachment)) is None
+
+def test_upload_rejects_declared_content_length_that_differs_from_stream(
+    file_client, verified_user_factory
+):
+    """A mismatched HTTP length must fail before an object is registered."""
+    client, _sessions, _storage = file_client
+    token = verified_user_factory(client, "file-length-mismatch@example.com")
+    response = client.post(
+        "/api/v1/me/files",
+        params={"filename": "length-check.pdf"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Length": str(len(PDF) + 7),
+        },
+        content=PDF,
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "Content-Length does not match the body"
+    listed = client.get(
+        "/api/v1/me/files",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert listed.status_code == 200
+    assert listed.json() == []
