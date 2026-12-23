@@ -104,3 +104,29 @@ A feature is not complete merely because a route or document exists. Mark it com
 - Dependency audit and Bandit job succeeded; dependency audit reported no known issues. Existing Bandit B108 `nosec` notices remain.
 - Ruff lint, Python compilation, SQLite migration checks, PostgreSQL migration upgrade and schema checks all passed.
 - The branch tip after this documentation-only `[skip ci]` update is not the tested code commit. No CI result is claimed for the documentation commit.
+
+## Construction resource file attachments — Draft PR #87 (2026-12-02)
+
+- Adds Alembic revision 0052_stored_object_attachments after 0051_stored_objects.
+- Adds a private attachment relation for construction projects and BOQ lines only. The relation is tenant-scoped, unique per file/resource pair, and the database requires the attaching actor to be a current member of the same organization.
+- Attach/detach is restricted to the project creator or organization owner/admin and requires the active, verified construction_provider entitlement in the exact organization.
+- Reads are limited to active construction-role members of the same organization. Files remain non-public; only a trusted clean scanner verdict permits attachment.
+- File and project organization IDs must match. A project attachment listing includes direct project and BOQ-line attachments. Deleting a stored object removes its attachment links after storage deletion succeeds.
+- Negative tests cover missing role, wrong tenant, non-manager attachment, quarantined files, user-scoped cross-organization attachment, unsupported resource types and PostgreSQL membership/resource-type constraints.
+- This does not enable property, education or workforce attachments, public sharing, a malware provider, S3 credentials, production deployment or Hatchable data transfer. Owner review remains required.
+
+### Exact-head CI verification — PR #87
+
+- Code commit 84deb883a4e09e5984704684f8093f341c4fd206 passed GitHub Actions Run [#46921308517](https://github.com/hijaz7861/global-ai-platform/actions/runs/46921308517): SUCCESS, 5/5 jobs.
+- Python 3.11: 517 passed / 33 skipped / 112 warnings. Python 3.12 and 3.13: 517 passed / 33 skipped / 113 warnings each.
+- PostgreSQL 16 integration: 33 passed / 3 warnings. The new attachment membership-FK and resource-type check-constraint negative tests executed in this job.
+- Ruff lint, Python compilation, SQLite migration upgrade/Alembic check, PostgreSQL migration/schema check, dependency audit and Bandit all succeeded. Dependency audit reported no known vulnerabilities.
+- This CI result applies to the code commit above. The following documentation-only commit is marked [skip ci] and is not separately CI-tested. PR #87 remains Draft/unmerged and has no owner review.
+
+
+### Final concurrency refresh follow-up — 2026-12-02
+
+- Follow-up code commit c8eb595b83b71f462dde101ca4e46bf05eb292d0 refreshes the locked entitlement and role-definition ORM identity-map state before the second authorization check. This closes the stale-session-state gap in the row-lock recheck.
+- The earlier exact-head Run #46921308517 passed 5/5 jobs on code commit 84deb883a4e09e5984704684f8093f341c4fd206; it does not cover the later concurrency-refresh commit.
+- No GitHub Actions run is currently visible for c8eb595b83b71f462dde101ca4e46bf05eb292d0. The branch run inventory contains only Run #46921308517 on the earlier code SHA. No CI pass is claimed for the follow-up.
+- A local test environment was unavailable. The follow-up remains Draft and requires an exact-head CI run plus owner review before merge.

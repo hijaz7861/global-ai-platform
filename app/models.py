@@ -2348,3 +2348,47 @@ class StoredObject(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class StoredObjectAttachment(Base):
+    """Private attachment link to an explicitly authorized construction resource."""
+
+    __tablename__ = "stored_object_attachments"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["attached_by_user_id", "organization_id"],
+            ["memberships.user_id", "memberships.organization_id"],
+            ondelete="CASCADE",
+            name="fk_stored_object_attachments_member",
+        ),
+        UniqueConstraint(
+            "object_id", "resource_type", "resource_id",
+            name="uq_stored_object_attachments_object_resource",
+        ),
+        CheckConstraint(
+            "resource_type IN ('construction_project','construction_boq_item')",
+            name="ck_stored_object_attachments_resource_type",
+        ),
+        Index(
+            "ix_stored_object_attachments_org_resource",
+            "organization_id", "resource_type", "resource_id",
+        ),
+        Index("ix_stored_object_attachments_object", "object_id"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    object_id: Mapped[str] = mapped_column(
+        ForeignKey("stored_objects.id", ondelete="RESTRICT"), nullable=False
+    )
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    attached_by_user_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"), nullable=False,
+    )

@@ -48,3 +48,23 @@ This is a secure upload/metadata foundation, not a complete document-management 
 - Disposable S3-compatible integration tests and a security review of the chosen host/provider.
 
 No bucket, cloud account, credential, external service, or Hatchable resource was configured or contacted. No Hatchable rows or media were exported, copied or modified.
+
+
+## Construction resource attachments — Draft PR #87
+
+The first resource-sharing slice supports only construction_project and construction_boq_item:
+
+- A file must be owned by the attaching user, uploaded into the same organization as the project, and have a trusted clean scan verdict.
+- Attach/detach requires the project creator or organization owner/admin, plus the active, verified construction_provider entitlement in that exact organization.
+- Reads require current organization membership and the same active role. The project attachment list includes direct project files and BOQ-line files; the API does not make them public.
+- Other organization members do not gain access merely by joining the organization. They must also hold the active construction role. A removed member or expired/suspended/revoked role loses access on the next request.
+- Attachment records are unique per object/resource pair. The database binds the attaching actor to an actual membership in the same organization; the route also checks that the file organization exactly matches the resolved project organization.
+- Deleting a file removes its attachment links after provider deletion succeeds. A failed provider delete remains delete_pending and does not restore access.
+
+Routes:
+
+- POST /api/v1/me/files/{object_id}/attachments
+- GET /api/v1/organizations/{organization_id}/construction/projects/{project_id}/attachments
+- DELETE /api/v1/me/files/{object_id}/attachments/{attachment_id}
+
+Property listings, education courses, workforce requests and other resource types are intentionally not accepted yet. Their owner/participant, payment, guardian-consent and role rules must be implemented as separate reviewed authorization slices; do not widen the allowlist by guesswork.

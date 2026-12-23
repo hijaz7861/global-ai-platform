@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 from hashlib import sha256
-from typing import Any
+from typing import Any, Literal
 from unicodedata import normalize
 from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import and_, delete, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_active_role
 from app.audit import record_audit_event
 from app.db import get_db
 from app.file_scanning import ContentScanner
-from app.models import Membership, StoredObject, User, utc_now
+from app.models import (
+    ConstructionBoqItem, ConstructionProject, Membership, RoleDefinition,
+    StoredObject, StoredObjectAttachment, User, UserRoleEntitlement, utc_now,
+)
 from app.storage import ObjectStorage
 
 router = APIRouter(tags=["files"])
@@ -24,6 +29,13 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 _ALLOWED_MEDIA_TYPES = frozenset({
     "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain",
 })
+
+
+class AttachmentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resource_type: Literal["construction_project", "construction_boq_item"]
+    resource_id: str = Field(min_length=1, max_length=36)
 
 
 def get_object_storage(request: Request) -> ObjectStorage:
@@ -152,6 +164,280 @@ def _owned_object(
     return item
 
 
+def _resolve_construction_project(
+    db: Session,
+    user: User,
+    resource_type: str,
+    resource_id: str,
+    *,
+    permission: Literal["read", "manage"],
+) -> ConstructionProject:
+    """Resolve only supported resources and reuse their exact tenant/role boundary."""
+    if resource_type == "construction_project":
+        statement = select(ConstructionProject).where(
+            ConstructionProject.id == resource_id
+        )
+        if permission == "manage":
+            statement = statement.with_for_update()
+        project = db.scalar(statement)
+    elif resource_type == "construction_boq_item":
+        boq_item = db.scalar(
+            select(ConstructionBoqItem).where(ConstructionBoqItem.id == resource_id)
+        )
+        project = None
+        if boq_item is not None:
+            statement = select(ConstructionProject).where(
+                ConstructionProject.id == boq_item.project_id,
+                ConstructionProject.organization_id == boq_item.organization_id,
+            )
+            if permission == "manage":
+                statement = statement.with_for_update()
+            project = db.scalar(statement)
+    else:
+        raise HTTPException(status_code=404, detail="Construction resource not found")
+
+    if project is None:
+        raise HTTPException(status_code=404, detail="Construction resource not found")
+
+    membership_statement = select(Membership).where(
+        Membership.user_id == user.id,
+        Membership.organization_id == project.organization_id,
+    )
+    if permission == "manage":
+        membership_statement = membership_statement.with_for_update()
+    membership = db.scalar(membership_statement)
+    if membership is None:
+        raise HTTPException(status_code=404, detail="Construction resource not found")
+
+    # Reuse the construction API's exact active-role policy in this organization.
+    entitlement = require_active_role(
+        "construction_provider", organization_scoped=True
+    )(user, db, project.organization_id)
+    if permission == "manage":
+        locked_entitlement = db.scalar(
+            select(UserRoleEntitlement)
+            .where(UserRoleEntitlement.id == entitlement.id)
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        locked_role = db.scalar(
+            select(RoleDefinition)
+            .where(RoleDefinition.role_key == "construction_provider")
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        if locked_entitlement is None or locked_role is None:
+            raise HTTPException(status_code=403, detail="Active construction role required")
+        # Refresh identity-map state under lock, then recheck lifecycle/payment/age/expiry.
+        require_active_role(
+            "construction_provider", organization_scoped=True
+        )(user, db, project.organization_id)
+
+    if permission == "manage" and not (
+        membership.role in {"owner", "admin"}
+        or project.created_by_user_id == user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Project creator or organization owner/admin required",
+        )
+    return project
+
+
+def _readable_object(db: Session, user: User, object_id: str) -> StoredObject:
+    """Allow owner access or a clean file attached to a resource the caller can read."""
+    item = db.scalar(
+        select(StoredObject).where(
+            StoredObject.id == object_id,
+            StoredObject.scan_status != "deleted",
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="File not found")
+    if item.owner_user_id == user.id:
+        if item.organization_id is not None:
+            _require_membership(db, user.id, item.organization_id)
+        return item
+    if item.scan_status != "clean" or item.organization_id is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    attachments = db.scalars(
+        select(StoredObjectAttachment).where(
+            StoredObjectAttachment.object_id == item.id,
+            StoredObjectAttachment.organization_id == item.organization_id,
+        )
+    ).all()
+    for attachment in attachments:
+        try:
+            _resolve_construction_project(
+                db, user, attachment.resource_type, attachment.resource_id,
+                permission="read",
+            )
+        except HTTPException:
+            continue
+        return item
+    raise HTTPException(status_code=404, detail="File not found")
+
+
+def _attachment_payload(
+    attachment: StoredObjectAttachment, item: StoredObject
+) -> dict[str, Any]:
+    return {
+        "attachment_id": attachment.id,
+        "resource_type": attachment.resource_type,
+        "resource_id": attachment.resource_id,
+        **_payload(item),
+    }
+
+
+@router.post("/me/files/{object_id}/attachments", status_code=status.HTTP_201_CREATED)
+def attach_file_to_construction_resource(
+    object_id: str,
+    payload: AttachmentCreate,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    item = _owned_object(db, user, object_id)
+    if item.scan_status != "clean":
+        raise HTTPException(status_code=423, detail="Only clean files can be attached")
+    project = _resolve_construction_project(
+        db, user, payload.resource_type, payload.resource_id, permission="manage"
+    )
+    if item.organization_id != project.organization_id:
+        raise HTTPException(
+            status_code=409,
+            detail="File and construction resource must belong to the same organization",
+        )
+
+    existing = db.scalar(
+        select(StoredObjectAttachment).where(
+            StoredObjectAttachment.object_id == item.id,
+            StoredObjectAttachment.resource_type == payload.resource_type,
+            StoredObjectAttachment.resource_id == payload.resource_id,
+        )
+    )
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return _attachment_payload(existing, item)
+
+    attachment = StoredObjectAttachment(
+        object_id=item.id,
+        organization_id=project.organization_id,
+        resource_type=payload.resource_type,
+        resource_id=payload.resource_id,
+        attached_by_user_id=user.id,
+    )
+    db.add(attachment)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(
+            select(StoredObjectAttachment).where(
+                StoredObjectAttachment.object_id == item.id,
+                StoredObjectAttachment.resource_type == payload.resource_type,
+                StoredObjectAttachment.resource_id == payload.resource_id,
+            )
+        )
+        if existing is not None:
+            response.status_code = status.HTTP_200_OK
+            return _attachment_payload(existing, item)
+        raise HTTPException(status_code=409, detail="File attachment could not be created") from None
+
+    record_audit_event(
+        db,
+        actor_user_id=user.id,
+        organization_id=project.organization_id,
+        action="file.attached",
+        entity_type="stored_object_attachment",
+        entity_id=attachment.id,
+        details={"scope": "organization"},
+    )
+    db.commit()
+    db.refresh(attachment)
+    return _attachment_payload(attachment, item)
+
+
+@router.get("/organizations/{organization_id}/construction/projects/{project_id}/attachments")
+def list_construction_project_attachments(
+    organization_id: str,
+    project_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    project = _resolve_construction_project(
+        db, user, "construction_project", project_id, permission="read"
+    )
+    if project.organization_id != organization_id:
+        raise HTTPException(status_code=404, detail="Construction project not found")
+
+    boq_ids = select(ConstructionBoqItem.id).where(
+        ConstructionBoqItem.project_id == project.id,
+        ConstructionBoqItem.organization_id == project.organization_id,
+    )
+    resource_filter = or_(
+        and_(
+            StoredObjectAttachment.resource_type == "construction_project",
+            StoredObjectAttachment.resource_id == project.id,
+        ),
+        and_(
+            StoredObjectAttachment.resource_type == "construction_boq_item",
+            StoredObjectAttachment.resource_id.in_(boq_ids),
+        ),
+    )
+    rows = db.execute(
+        select(StoredObjectAttachment, StoredObject)
+        .join(StoredObject, StoredObject.id == StoredObjectAttachment.object_id)
+        .where(
+            StoredObjectAttachment.organization_id == project.organization_id,
+            StoredObject.organization_id == project.organization_id,
+            resource_filter,
+            StoredObject.scan_status == "clean",
+        )
+        .order_by(StoredObjectAttachment.created_at.desc(), StoredObjectAttachment.id)
+        .limit(100)
+    ).all()
+    return [_attachment_payload(attachment, item) for attachment, item in rows]
+
+
+@router.delete(
+    "/me/files/{object_id}/attachments/{attachment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def detach_file_from_construction_resource(
+    object_id: str,
+    attachment_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    item = _owned_object(db, user, object_id, include_deleted=True)
+    attachment = db.scalar(
+        select(StoredObjectAttachment).where(
+            StoredObjectAttachment.id == attachment_id,
+            StoredObjectAttachment.object_id == item.id,
+        )
+    )
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="File attachment not found")
+    _resolve_construction_project(
+        db, user, attachment.resource_type, attachment.resource_id,
+        permission="manage",
+    )
+    db.delete(attachment)
+    record_audit_event(
+        db,
+        actor_user_id=user.id,
+        organization_id=attachment.organization_id,
+        action="file.detached",
+        entity_type="stored_object_attachment",
+        entity_id=attachment.id,
+        details={"scope": "organization"},
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/me/files", status_code=status.HTTP_201_CREATED)
 async def upload_file(
     request: Request,
@@ -265,7 +551,7 @@ def get_my_file(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return _payload(_owned_object(db, user, object_id))
+    return _payload(_readable_object(db, user, object_id))
 
 
 @router.get("/me/files/{object_id}/content")
@@ -275,7 +561,7 @@ def download_my_file(
     db: Session = Depends(get_db),
     storage: ObjectStorage = Depends(get_object_storage),
 ) -> Response:
-    item = _owned_object(db, user, object_id)
+    item = _readable_object(db, user, object_id)
     if item.scan_status != "clean":
         raise HTTPException(status_code=423, detail="File is quarantined or unavailable")
     try:
@@ -324,6 +610,11 @@ def delete_my_file(
         # The committed delete_pending state denies downloads and makes retries safe.
         raise HTTPException(status_code=503, detail="File deletion is pending retry") from None
 
+    db.execute(
+        delete(StoredObjectAttachment).where(
+            StoredObjectAttachment.object_id == item.id
+        )
+    )
     deleted_at = utc_now()
     item.scan_status = "deleted"
     item.deleted_at = deleted_at

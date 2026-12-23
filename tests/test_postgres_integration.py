@@ -2394,3 +2394,72 @@ def test_postgres_stored_object_registry_enforces_owner_membership_scope():
         } <= checks
     finally:
         engine.dispose()
+
+
+
+def test_postgres_stored_object_attachments_enforce_member_scope_and_resource_allowlist():
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models import (
+        Membership, Organization, StoredObject, StoredObjectAttachment, User,
+    )
+
+    suffix = uuid4().hex
+    engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    try:
+        with factory() as db:
+            owner = User(email=f"attachment-owner-{suffix}@example.com", password_hash="test-hash")
+            outsider = User(email=f"attachment-outsider-{suffix}@example.com", password_hash="test-hash")
+            organization = Organization(name=f"Attachment organization {suffix[:8]}")
+            db.add_all([owner, outsider, organization])
+            db.flush()
+            db.add(Membership(
+                user_id=owner.id, organization_id=organization.id, role="owner"
+            ))
+            db.flush()
+            stored = StoredObject(
+                owner_user_id=owner.id,
+                organization_id=organization.id,
+                object_key=f"v1/{suffix}-attachment",
+                original_filename="project-plan.pdf",
+                media_type="application/pdf",
+                size_bytes=12,
+                sha256="a" * 64,
+                scan_status="clean",
+            )
+            db.add(stored)
+            db.flush()
+            attachment = StoredObjectAttachment(
+                object_id=stored.id,
+                organization_id=organization.id,
+                resource_type="construction_project",
+                resource_id=str(uuid4()),
+                attached_by_user_id=owner.id,
+            )
+            db.add(attachment)
+            db.commit()
+
+            db.add(StoredObjectAttachment(
+                object_id=stored.id,
+                organization_id=organization.id,
+                resource_type="construction_project",
+                resource_id=str(uuid4()),
+                attached_by_user_id=outsider.id,
+            ))
+            with pytest.raises(DBAPIError):
+                db.flush()
+            db.rollback()
+
+            db.add(StoredObjectAttachment(
+                object_id=stored.id,
+                organization_id=organization.id,
+                resource_type="property_listing",
+                resource_id=str(uuid4()),
+                attached_by_user_id=owner.id,
+            ))
+            with pytest.raises(DBAPIError):
+                db.flush()
+            db.rollback()
+    finally:
+        engine.dispose()
