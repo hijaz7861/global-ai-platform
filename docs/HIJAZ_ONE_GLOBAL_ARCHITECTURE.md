@@ -1,0 +1,150 @@
+# HIJAZ ONE — Global Architecture and Definition of Done
+
+**Product:** HIJAZ ONE — Integrated Business & Services Ecosystem  
+**Canonical repository:** `hijaz7861/global-ai-platform`  
+**Status:** Engineering in progress; release Definition of Done is NOT SATISFIED.  
+**Last verified:** 2026-12-18 (GitHub metadata, exact-head Actions and PR review APIs).
+
+## 1. Product and safety invariants
+
+- Preserve the complete Git history. Repository rename to `hijaz-one` is a final release task only.
+- The live Hatchable application at https://hijaz-construction.hatchable.site remains authoritative until an owner-approved, isolated export/import and reconciliation rehearsal passes. Do not alter it during routine engineering.
+- `hijaz1.com` ownership is unconfirmed. No purchase, paid service or DNS cutover is authorized.
+- Keep implementation PRs Draft until exact-head checks, security review and owner approval. Never merge, deploy, change secrets, enable real payment/communications providers or delete production data autonomously.
+- Never activate paid entitlements from user-submitted references. Require authorized manual review or a cryptographically verified, idempotent provider webhook. Professional roles require adult verification; student-minor guardian consent is separate.
+- Seller declarations are not title verification. Straight-line GPS is not road distance or ETA.
+
+## 2. Canonical baseline and candidate boundaries
+
+- Repository default branch: `master`. Latest baseline SHA independently confirmed in the preceding audit: `11ad7da84e73126a450cb0d194e4859b90263a4a`; master migration head recorded as `0034_postgres_approval_nonces`. Candidate migrations on unmerged PRs are not master migrations.
+- PR #21 AI Agent Operating Layer is merged at `21480c93f105052ad35f343b84a6f7858de5631d`.
+- PR #20 read-only MCP bridge remains open/Draft/unmerged. Its historical CI and preview do not prove authenticated Streamable HTTP POST interoperability. Required evidence remains POST `initialize`, `tools/list`, and `tools/call` using authorized credentials, plus negative authorization tests.
+- PR #22 architecture/roadmap remains open/Draft/unmerged; it is not the canonical document branch used here.
+- PR #23 remains open/Draft/unmerged and reports mergeable=false; its old role branch is not the integration source of truth.
+- PR #69 is open/Draft/unmerged, targets master directly, and current head is `c923b4aa81c17e8c25689a816e94c24749b52173`. Exact-head workflow Run [#49582789719](https://github.com/hijaz7861/global-ai-platform/actions/runs/49582789719) completed successfully with five jobs: dependency audit, PostgreSQL integration, and Python 3.11/3.12/3.13. All five job conclusions were fetched and were success. This is evidence for this exact PR #69 head only; it is not owner approval or release authorization.
+- PR #69 candidate migrations are `0035_role_entitlements` → `0036_transport_marketplace` → `0037_construction_operations` → `0038_construction_quotes` → `0039_construction_cashbook`. These are not applied to master or production.
+- PR #69's migration 0035 contains FKs from role-event entitlement ID to entitlement (RESTRICT) and actor ID to user (SET NULL), plus SQLite/PostgreSQL append-only triggers. The PR patch also contains an orphan-entitlement negative test. This is stronger than the inspected PR #63 migration variant, which lacks those two FKs. PR #63 remains a comparison source, not a second migration to combine.
+- PR #69's body contains an earlier 2026-12-13 note saying the FK follow-up lacked exact-head CI. That note is superseded for the current head by Run #49582789719 on `c923b4a...`; do not carry the stale “not tested” status forward. The workflow job API confirms all five jobs succeeded, including PostgreSQL migration/schema and integration job.
+- PR #87 remains open/Draft/unmerged, based on PR #86. Its current head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c` has no exact-head workflow run returned. Its earlier successful run on `84deb88` does not cover later code. No submitted reviews or inline review threads were returned for #87.
+- PR #89 (this documentation branch) remains Draft/unmerged. Its previous head `5aaaa4986c961fbf614e9fba76a929abb8a765dd` has not been represented as CI-tested by this update. No inline review threads or submitted reviews were returned for #89.
+- PR #69 has no submitted reviews or inline review threads. The empty review result is not equivalent to approval.
+
+## 3. Hatchable Version 40 source inventory — read-only
+
+The recorded inventory reports 46 PostgreSQL tables, 25 API functions, 75 project files and 14 Hatchable SQL migrations (0001–0014). Domains include construction/projects/BOQ/quotes/cashbook/labour/materials; suppliers/procurement; transport/vehicles/bookings; property; workforce/hiring; education; bilingual engagement/consent; and admin governance.
+
+The inventoried admin-only `GET /api/backup` covers only 17 of 46 tables, exports media metadata/storage keys but not object bytes, and has no paired import endpoint in the inventoried API set. It is not a complete migration artifact. No production records or media were exported; live Hatchable remains unchanged.
+
+## 4. Target architecture
+
+Use a modular monolith before considering microservices:
+- FastAPI API with explicit identity, organization/tenant, ownership and entitlement boundaries.
+- Independent durable worker and scheduler using database-backed queue/outbox patterns and idempotent handlers.
+- PostgreSQL with Alembic; SQLite is supplementary, not a replacement for PostgreSQL integration.
+- S3-compatible object-storage interface with quarantine/scanning states, checksums, access control and retention.
+- Provider-neutral email, SMS, WhatsApp, payment, maps/routing and AI interfaces. No real provider activation without owner credentials and explicit setup.
+- Docker Compose portable runtime, health/readiness, graceful shutdown, structured redacted logs, secret injection, backup/restore and runbooks.
+- Decimal-safe monetary values, ISO 4217 currencies, auditable FX rates, country/locale/time-zone/address policies, tax hooks, signed/idempotent webhooks, refunds, disputes, settlement and reconciliation.
+- AI controls: trusted approval issuer/release API, checkpoints/resumption, bounded orchestration, memory retention/deletion, automatic skill selection, token/cost reservation, provider health/circuit breakers, DLP, evaluation/observability and sandboxed tool permissions.
+
+## 5. Release Definition of Done
+
+Release remains blocked until every applicable item has direct evidence:
+
+1. **Migrations:** clean install from empty PostgreSQL; one linear reviewed Alembic graph; supported upgrade path; SQLite compatibility where claimed; downgrade/recovery behavior documented and tested.
+2. **Security:** no unresolved high/critical findings; verified email for privileged actions; tenant, role, ownership and resource-scope positive/negative tests; concurrency and revocation tests; safe upload/quarantine/scanning; secret/PII redaction.
+3. **Verticals:** all source workflows mapped from inspected Hatchable schema/API and implemented with ownership, moderation, audit, fee and regression coverage. Unknown source behavior remains explicitly unmapped.
+4. **Commerce:** decimal-safe multi-currency ledger; signed/replay-safe webhooks; idempotent payment intents; refunds, disputes, commissions, settlement and reconciliation. Provider activation remains owner-controlled.
+5. **AI:** human approval, resumable execution, bounded agent/tool permissions, cost controls, retention/deletion, DLP and observability.
+6. **Portability:** independent API/worker/scheduler, PostgreSQL, object storage, provider adapters, health/readiness, structured logs and secret management on an independent container host.
+7. **Recovery:** encrypted backup, verified restore, object recovery, operational runbooks and rehearsed recovery drill.
+8. **Hatchable transition:** owner-approved staging export scope; complete manifest for all 46 tables and referenced object bytes; redaction/minimization; identity/tenant mapping; idempotent import; row-count, checksum, FK, financial, consent, audit and media reconciliation; interrupted-import recovery, rollback and restore; zero unexplained discrepancies; owner-approved cutover plan. Until then live Hatchable is untouched.
+9. **MCP:** authenticated Streamable HTTP POST interoperability for initialize, tools/list and tools/call, with least privilege and negative tests.
+10. **Release governance:** exact-head CI for release candidate, PostgreSQL integration, dependency/security audit, operational and portability rehearsal, owner review and explicit release approval.
+11. **Branding:** only after all gates pass, propose repository rename to `hijaz-one`, preserving history and updating remotes, workflows, docs, integrations and automation. Domain use requires verified ownership and separate authorization.
+
+## 6. Immediate verified engineering queue
+
+1. Review PR #69 migration chain 0035–0039 against master 0034, including SQLite/PostgreSQL behavior, FK integrity, uniqueness, trigger privileges and downgrade safety. Do not merge.
+2. Compare PR #63 role models, API behavior, tests, indexes and constraints against PR #69; retain one canonical migration implementation.
+3. Reconcile the stacked PR #83 → #84 → #85 → #86 → #87 sequence in dependency order. Do not rebase blindly; #87 exact head has no CI evidence.
+4. Complete the authenticated MCP POST protocol test.
+5. Build a versioned, redacted 46-table plus object manifest and disposable PostgreSQL import/restore rehearsal. Never use production export for rehearsal.
+6. Continue missing verticals, commerce, AI controls and portable-host release gates.
+
+**Current decision: NOT RELEASE READY.** No PR merge, deployment, migration execution, Hatchable modification, production export/import, secret change, provider activation or domain purchase is authorized by this engineering run.
+
+
+## 2026-12-19 scheduled engineering audit
+
+- Repository metadata reconfirmed default branch `master`; PR #89 remains the only branch currently carrying this canonical architecture file. A fetch from the default branch returned 404, so this document is not yet part of master.
+- PR #69 remains open, Draft and unmerged, based on master SHA `11ad7da84e73126a450cb0d194e4859b90263a4a`. Its exact head is `c923b4aa81c17e8c25689a816e94c24749b52173`. Exact-head workflow run [#49582789719](https://github.com/hijaz7861/global-ai-platform/actions/runs/49582789719) was fetched again: completed SUCCESS. Job API confirms all five jobs succeeded, including dependency-audit, PostgreSQL migration/schema/integration, and Python 3.11/3.12/3.13 test jobs. This confirms the current PR #69 head only; it does not approve or merge the PR.
+- PR #69 has no submitted reviews and no inline review threads in the current review APIs. The role migration 0035 and downstream 0036–0039 remain candidate-only; master remains recorded at 0034. The separate PR #63 revision 0035 must not be combined with this chain.
+- PR #87 remains Draft/unmerged, based on PR #86, at head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`. Exact-head workflow lookup returned no runs and combined commit status returned no statuses. Its prior Run #46921308517 on `84deb88...` does not cover the subsequent code change `c8eb595...` or the current documentation tip. No submitted reviews or inline review threads were returned.
+- PR #87's current diff is limited to the file API/model, migration 0052, storage documentation/status and file/PostgreSQL/SQLite tests. The reviewed route code uses owner-scoped file lookup, same-organization checks, a clean scan verdict, construction-provider entitlement checks, and refreshed row state under lock for management operations. This source inspection is not a substitute for current-head tests or independent security review.
+- PR #20 remains Draft/unmerged. Authenticated Streamable HTTP POST interoperability for `initialize`, `tools/list`, and `tools/call` remains unverified; historical CI does not satisfy this protocol gate.
+- PR #22 and PR #23 remain open Draft/unmerged. PR #23 is an older standalone role branch and must not be integrated independently of the consolidated migration chain.
+- PR #89 remains Draft/unmerged. Review APIs returned no submitted reviews or inline review threads. This documentation commit is not claimed as CI-tested.
+
+No PR was merged, no production migration or deployment was performed, no live Hatchable data or media was exported or changed, no secrets or providers were configured, and no domain or paid service was purchased. Remaining blockers include current-head CI for PR #87, owner/code review, full stack reconciliation, authenticated MCP testing, portable backup/restore and independent-host rehearsal, and the complete Hatchable export/import reconciliation rehearsal.
+
+
+## 2026-12-20 scheduled engineering audit
+
+- Repository metadata fetched directly: canonical repository is public, default branch is `master`, and the open-PR search still reports PR #69, #87 and #89 as open. PR #89 remains the only branch found carrying this architecture document; fetching the same path from default branch returned 404. This document therefore remains unmerged and is not yet canonical on master.
+- PR #87 metadata confirms Draft/open/unmerged, base branch `fix/hijaz-one-verified-supplier-review-20261201` at `eb879d3091a12fcc28fa846d12021aed46e6b134`, head branch `feat/hijaz-one-construction-project-attachments-20261202` at `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`. It is a child of the unmerged stacked dependency chain; do not merge or retarget it independently.
+- A fresh exact-SHA lookup for PR #87 head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c` returned no pull_request workflow runs. Combined commit status also returned no statuses. The successful Run #46921308517 belongs to earlier code commit `84deb883a4e09e5984704684f8093f341c4fd206`, not the current head. No CI pass is claimed for the current head.
+- PR #87 source diff was inspected. It adds construction project/BOQ attachment authorization, clean-scan gating, same-organization checks, membership/role checks, attachment uniqueness/resource-type constraints, and negative tests. Source inspection is not execution evidence; exact-head tests and independent security review remain required. The attachment model is intentionally limited to construction projects and BOQ items; its polymorphic resource identifier is not a database FK.
+- PR #69 remains a separate consolidated candidate. The previous exact-head successful run #49582789719 applies to `c923b4aa81c17e8c25689a816e94c24749b52173`; it does not validate PR #87 or the current documentation commit. PR #69 remains Draft and its migration 0035–0039 chain remains candidate-only.
+- The architecture file on this branch was read at blob `38d2b41b9ed29c5938a06c73aa1ca916489e94c9`. No source code, migration, production data, Hatchable application, secret, provider, or deployment was changed in this audit. No workflow was dispatched because the connected GitHub action surface exposes run lookup/retry but no workflow-dispatch operation; no local test runtime is available in this session. The exact blocker for PR #87 is therefore missing exact-head CI execution capability, not a test failure.
+- Review-thread and submitted-review evidence from the prior audit remains historical; this run did not obtain a successful fresh review API result for every open PR. No owner approval is inferred.
+
+**Decision remains NOT RELEASE READY.** Next safe engineering action is to execute the PR #87 focused attachment/security test suite and its PostgreSQL migration/integration job on the exact current head, then reconcile the full #83→#87 stack in dependency order. Do not merge, rebase, deploy, migrate production, or touch live Hatchable data.
+
+
+## 2026-12-21 scheduled engineering audit
+
+- Direct repository API confirms default branch `master` at `11ad7da84e73126a450cb0d194e4859b90263a4a`. The latest commit list on master is still headed by that SHA; the master migration directory contains revisions `0001` through `0034`, with `0034_postgres_approval_nonces` the latest numbered revision. No candidate migration from an open PR is on master.
+- The canonical architecture document is still absent from master (default-branch contents API returned 404) and present only on Draft PR #89. PR #89 head is `c5396880fcd57e038a3f025d2ac71961c7e23394`; it remains open, Draft and unmerged.
+- Exact-head workflow lookup for PR #89 commit `c5396880fcd57e038a3f025d2ac71961c7e23394` returned Run [#50644185109](https://github.com/hijaz7861/global-ai-platform/actions/runs/50644185109), completed with conclusion `success`. The job endpoint was fetched separately and confirms five successful jobs: `dependency-audit`, `postgres-integration`, and `test (3.11)`, `test (3.12)`, `test (3.13)`. This is CI evidence for this exact documentation-branch head only; it does not make PR #89 merged or owner-approved. The combined commit-status endpoint still reports no statuses and `pending`; do not conflate that endpoint with the successful Actions workflow result.
+- PR #69 remains open/Draft/unmerged on head `c923b4aa81c17e8c25689a816e94c24749b52173`; the previously verified Run #49582789719 applies to that exact head only. PR #87 remains open/Draft/unmerged on head `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`; the current exact-head workflow lookup returned no run. Earlier CI for a different SHA does not validate #87.
+- PR #20, #22 and #23 remain open/Draft/unmerged. PR #22 is not the canonical document branch. PR #23 remains an older role-entitlement candidate; do not merge its migration independently of the consolidated chain. PR #20 still lacks authenticated Streamable HTTP POST evidence for `initialize`, `tools/list`, and `tools/call`.
+- The open PR inventory also includes the stacked feature sequence #83–#87 and earlier vertical/runtime candidates. These branches must be reconciled by dependency and migration ancestry; the current default branch has not absorbed them. No new code or migration was added in this audit, and no PR was merged, rebased or retargeted.
+- Review-thread queries for PR #89, #87 and #69 returned empty arrays; this is not owner approval. No independent review approval was inferred.
+
+**Current gate:** NOT RELEASE READY. Next work is to obtain exact-head CI for PR #87 and review its dependency stack, reconcile one migration graph from master 0034, and complete authenticated MCP plus portable backup/restore and Hatchable 46-table/object reconciliation rehearsals. The live Hatchable app remains untouched.
+
+
+## 2026-12-22 scheduled engineering audit
+
+- Repository API reconfirmed the canonical repository is public and its default branch is `master`. The current master commit remains `11ad7da84e73126a450cb0d194e4859b90263a4a`; the architecture document is still absent from master (default-branch contents lookup returned 404) and is present on this Draft PR branch.
+- PR #89 current head is `5904e84f98c39788ea76251fac5c1ee99e820f69`. Exact-head Actions lookup returned Run [#50845280251](https://github.com/hijaz7861/global-ai-platform/actions/runs/50845280251), completed successfully. The jobs endpoint independently confirms all five jobs succeeded: dependency-audit, postgres-integration, and Python 3.11, 3.12 and 3.13 tests. PostgreSQL migration application/schema verification and integration tests passed in that job. This validates the documentation branch head only; it does not imply merge, owner approval or production readiness.
+- PR #87 remains Draft/open/unmerged at `cfef6bcacce5e70a35de9a25fdd3f9855740e74c`, based on `fix/hijaz-one-verified-supplier-review-20261201` at `eb879d3091a12fcc28fa846d12021aed46e6b134`. Exact-head workflow lookup still returns no run. Its prior successful Run #46921308517 belongs to earlier code commit `84deb883a4e09e5984704684f8093f341c4fd206`; follow-up code commit `c8eb595b83b71f462dde101ca4e46bf05eb292d0` and current documentation head are not covered by that run.
+- PR #69 remains Draft/unmerged; its successful Run #49582789719 applies only to its exact head `c923b4aa81c17e8c25689a816e94c24749b52173`. PR #20, #22 and #23 remain Draft/unmerged. No PR merge, retarget, rebase or deployment was performed.
+- Review-thread API returned empty arrays for #20, #23, #87 and #89; empty thread results are not approvals. No review approval is inferred.
+- Migration 0034 remains the latest numbered revision on master. Candidate migration sequences in unmerged PRs remain isolated and must be reconciled in dependency order; no candidate migration is considered deployed or part of master.
+
+**Decision remains NOT RELEASE READY.** The #89 documentation branch now has successful exact-head CI. The immediate code gate remains PR #87: obtain exact-head CI for its current code and its stacked dependencies before any merge consideration. Authenticated MCP Streamable HTTP POST verification, full Hatchable export/import reconciliation, portable backup/restore and independent-host rehearsal, and owner review remain outstanding. No Hatchable data, production state, secrets, paid services or domain registration were touched.
+
+
+## 2026-12-24 exact-head verification — construction attachments
+
+- Repository metadata reconfirmed default branch `master`; master remains at `11ad7da84e73126a450cb0d194e4859b90263a4a`. The canonical architecture document is still absent from master and remains on Draft PR #89. The current PR inventory contains 37 open PRs; the implementation is spread across multiple Draft branches and must be reviewed as dependency stacks, not merged independently.
+- Draft PR #87 current head is `49a52d57f3603e4a878ab2ebe99dea42ad2511d3`, based on Draft PR #86. Exact-head GitHub Actions Run [#51373564088](https://github.com/hijaz7861/global-ai-platform/actions/runs/51373564088) completed `success`. The jobs API independently confirms all five jobs succeeded: `dependency-audit`, `postgres-integration`, and Python `3.11`, `3.12`, `3.13`. Each Python job completed lint, compilation, SQLite migration verification and tests; PostgreSQL completed migration application, schema verification and integration tests; dependency audit and Bandit succeeded.
+- The tested code includes the 2026-12-23 negative test in `tests/test_file_storage.py`: a request whose declared Content-Length differs from the streamed body must return HTTP 400 and leave the stored-object list empty. This exact test is covered by Run #51373564088; this supersedes the prior statement that no exact-head run existed for PR #87.
+- PR #87 remains Draft/unmerged with no submitted reviews or inline review threads. Its parent PR #86 remains Draft and is stacked on #85 → #84 → #83. Migration `0052_stored_object_attachments` follows candidate `0051_stored_objects` on this stack; neither is on master. Attachment support remains limited to construction projects and BOQ items. The polymorphic resource ID is not a database FK. Malware scanning, quotas/rate limits, KMS encryption, retention/legal hold, cleanup, backup/restore, S3 and independent-host rehearsal remain open.
+- PR #89 remains Draft/unmerged; its exact tested head before this documentation addendum was `73131f8bc5cf0c334bdc7544ac1a341caa102c03`, with Run [#50845280251](https://github.com/hijaz7861/global-ai-platform/actions/runs/50845280251) successful 5/5. This new documentation-only commit is marked `[skip ci]`; no CI result is claimed for the new documentation head.
+- PR #20 authenticated Streamable HTTP POST verification remains outstanding. Hatchable Version 40 inventory remains read-only: 46 tables, 75 project files, 25 API functions and 14 SQL migrations were catalogued; the existing backup covers only 17/46 tables and omits media bytes. No Hatchable rows/files were exported or copied, and the live app was not changed.
+
+**Decision: Definition of Done NOT SATISFIED.** No PR merge, production migration/deployment, Hatchable modification, secret/provider activation, paid service or domain purchase occurred. Next engineering work: reconcile the full PR #83–#87 stack and migration graph against master 0034; complete scanner/quota/KMS/retention and backup/restore controls; then verify portable-host and staged Hatchable reconciliation. Owner review remains mandatory.
+
+
+## 2026-12-25 scheduled engineering run
+
+- Re-inspected repository metadata: canonical repository remains public `hijaz7861/global-ai-platform` with default branch `master`. The architecture document is still absent from master (404) and remains on Draft PR #89.
+- Open PR inventory was refreshed. The active implementation chain remains #83 → #84 → #85 → #86 → #87; all are Draft/unmerged. PR #87 exact head `49a52d57f3603e4a878ab2ebe99dea42ad2511d3` remains validated by Run [#51373564088](https://github.com/hijaz7861/global-ai-platform/actions/runs/51373564088), whose five jobs were independently fetched and successful.
+- Added Draft PR #90, stacked on PR #87, with a new negative regression test: a second organization member can read a clean construction attachment while membership and active role exist; after that reader's membership is removed, content access must return 404 while the owner's stored object remains intact. This avoids deleting the uploader's membership, which the stored-object composite FK intentionally protects.
+- PR #90 current head `7da347ba847b4b605e29db528238a8a9f71c35d0` has exact-head workflow run [#51808845672](https://github.com/hijaz7861/global-ai-platform/actions/runs/51808845672), currently pending. Jobs were not yet available when queried. No test success is claimed for PR #90.
+- PR #83, #84 and #85 currently have no exact-head workflow runs returned; PR #86 has Run #46688033659 successful. This is not evidence for the untested parent heads or the full stack. Review APIs returned no submitted reviews or inline review threads for PR #90; the preceding #83–#87 chain also has no owner approvals recorded in the latest checks.
+- Candidate migration chain observed in PR #87: 0051 stored objects → 0052 stored object attachments, with PR #84 introducing 0050 and PR #83 introducing 0049. Master remains on its recorded 0034 baseline; candidate revisions are not applied to master.
+- No PR was merged, no production migration/deployment occurred, and no live Hatchable records/media, secrets, providers, paid services or domain settings were changed. Definition of Done remains NOT SATISFIED.
