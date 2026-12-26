@@ -568,3 +568,70 @@ def test_upload_rejects_declared_content_length_that_differs_from_stream(
     )
     assert listed.status_code == 200
     assert listed.json() == []
+
+
+def test_shared_file_access_is_revoked_when_reader_membership_is_removed(
+    file_client, verified_user_factory
+):
+    """Removing a reader's org membership revokes access without deleting the object."""
+    client, sessions, storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "shared-file-owner@example.com"
+    reader_email = "shared-file-reader@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    reader_token = verified_user_factory(client, reader_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Shared file revocation organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        assert reader is not None
+        db.add(Membership(
+            user_id=reader.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, reader_email, organization_id)
+
+    project_id = _create_construction_project(client, owner_token, organization_id)
+    uploaded = upload(
+        client, owner_token, filename="private-plan.pdf",
+        organization_id=organization_id,
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    assert uploaded.json()["scan_status"] == "clean"
+
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+
+    content_url = f"/api/v1/me/files/{object_id}/content"
+    assert client.get(content_url, headers=reader_headers).status_code == 200
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        stored = db.scalar(select(StoredObject).where(StoredObject.id == object_id))
+        assert reader is not None and stored is not None
+        object_key = stored.object_key
+        db.execute(delete(Membership).where(
+            Membership.user_id == reader.id,
+            Membership.organization_id == organization_id,
+        ))
+        db.commit()
+
+    assert client.get(content_url, headers=reader_headers).status_code == 404
+    # Membership revocation must not remove the owner's underlying object.
+    assert storage.exists(object_key)
+
