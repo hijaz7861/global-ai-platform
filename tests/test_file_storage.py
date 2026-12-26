@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine, select, event
+from sqlalchemy import create_engine, delete, select, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.db import Base, get_db
 from app.main import app
 from app.models import (
-    AuditEvent, Membership, RoleDefinition, StoredObjectAttachment,
+    AuditEvent, Membership, RoleDefinition, StoredObject, StoredObjectAttachment,
     User, UserRoleEntitlement, utc_now,
 )
 from app.storage import LocalFilesystemObjectStorage
