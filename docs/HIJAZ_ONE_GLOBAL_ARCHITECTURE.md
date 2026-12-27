@@ -160,3 +160,15 @@ No PR was merged, no production migration or deployment was performed, no live H
 - PR #90 has no submitted reviews and no inline review threads. PR #87 remains Draft/unmerged; its exact head `49a52d5...` passed Run #51373564088 (5/5), but that does not validate PR #90's new regression. PR #69 remains Draft/unmerged. PR #20's authenticated MCP POST sequence remains unverified; PR #22 and #23 remain Draft/unmerged.
 - Master remains at migration 0034. PR #69's candidate role/construction chain 0035–0039 and PR #83–#87's candidate runtime/checkpoint/storage chain are not applied to master. Candidate migration lineage still requires a single topologically reconciled chain before any integration.
 - No PR merge, production migration/deployment, Hatchable change/export/import, secret/provider activation, paid service or domain purchase occurred. Full Definition of Done remains NOT SATISFIED.
+
+
+## 2026-12-27 scheduled engineering run — PR #90 exact-head CI completion
+
+- Reconfirmed repository metadata: public canonical repository `hijaz7861/global-ai-platform`, default branch `master`, repository permission includes push; master commit remains `11ad7da84e73126a450cb0d194e4859b90263a4a`. The architecture document still returns 404 on master and exists on this Draft documentation branch.
+- PR #90 remains open, Draft, unmerged, based on PR #87 head `49a52d57f3603e4a878ab2ebe99dea42ad2511d3`; PR #90 head is `91b1c6f3d1967f0a64cdfb07feea1f06428cdfe2`.
+- Exact-head Actions Run [#51971375558](https://github.com/hijaz7861/global-ai-platform/actions/runs/51971375558) for PR #90 head `91b1c6f3d1967f0a64cdfb07feea1f06428cdfe2` completed with conclusion SUCCESS. The jobs API was fetched independently: dependency-audit, postgres-integration, test (3.11), test (3.12), and test (3.13) all completed successfully.
+- The passing head contains the membership-revocation regression in `tests/test_file_storage.py`: a separate member can read a clean shared construction attachment while membership and role are valid; after membership removal, the member receives 404 while the stored object remains present. The prior fixture failure on Run #51808845672 was corrected by using the existing module-local `file_client` fixture and helpers.
+- PR #90 review APIs currently return zero submitted reviews and zero inline review threads. This is not owner approval. PR #90 is intentionally stacked on PR #87 and must not be merged or retargeted independently.
+- PR #87 remains Draft and its own exact head `49a52d57f3603e4a878ab2ebe99dea42ad2511d3` passed Run #51373564088 (5/5). That result is distinct from PR #90's run.
+- Master migration head remains the documented 0034 baseline. Candidate role/construction migrations in PR #69 and runtime/checkpoint/object-storage migrations in PR #83–#87 remain unmerged; their overlapping revision lineage must be reconciled into one topologically valid sequence before integration.
+- No PR was merged, no production migration/deployment occurred, and no Hatchable records/media, secrets, external providers, paid services or domain settings were changed. Definition of Done remains NOT SATISFIED.
