@@ -635,7 +635,7 @@ def test_shared_file_access_is_revoked_when_reader_membership_is_removed(
     # Membership revocation must not remove the owner's underlying object.
     assert storage.exists(object_key)
 
-def def test_non_owner_cannot_detach_another_users_project_attachment(
+def test_non_owner_cannot_detach_another_users_project_attachment(
     file_client, verified_user_factory
 ):
     """A project reader cannot detach an attachment owned by another user."""
