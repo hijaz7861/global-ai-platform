@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine, select, event
+from sqlalchemy import create_engine, delete, select, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.db import Base, get_db
 from app.main import app
 from app.models import (
-    AuditEvent, Membership, RoleDefinition, StoredObjectAttachment,
+    AuditEvent, Membership, RoleDefinition, StoredObject, StoredObjectAttachment,
     User, UserRoleEntitlement, utc_now,
 )
 from app.storage import LocalFilesystemObjectStorage
@@ -568,3 +568,187 @@ def test_upload_rejects_declared_content_length_that_differs_from_stream(
     )
     assert listed.status_code == 200
     assert listed.json() == []
+
+
+def test_shared_file_access_is_revoked_when_reader_membership_is_removed(
+    file_client, verified_user_factory
+):
+    """Removing a reader's org membership revokes access without deleting the object."""
+    client, sessions, storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "shared-file-owner@example.com"
+    reader_email = "shared-file-reader@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    reader_token = verified_user_factory(client, reader_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Shared file revocation organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        assert reader is not None
+        db.add(Membership(
+            user_id=reader.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, reader_email, organization_id)
+
+    project_id = _create_construction_project(client, owner_token, organization_id)
+    uploaded = upload(
+        client, owner_token, filename="private-plan.pdf",
+        organization_id=organization_id,
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    assert uploaded.json()["scan_status"] == "clean"
+
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+
+    content_url = f"/api/v1/me/files/{object_id}/content"
+    assert client.get(content_url, headers=reader_headers).status_code == 200
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        stored = db.scalar(select(StoredObject).where(StoredObject.id == object_id))
+        assert reader is not None and stored is not None
+        object_key = stored.object_key
+        db.execute(delete(Membership).where(
+            Membership.user_id == reader.id,
+            Membership.organization_id == organization_id,
+        ))
+        db.commit()
+
+    assert client.get(content_url, headers=reader_headers).status_code == 404
+    # Membership revocation must not remove the owner's underlying object.
+    assert storage.exists(object_key)
+
+def test_non_owner_cannot_detach_another_users_project_attachment(
+    file_client, verified_user_factory
+):
+    """A project reader cannot detach an attachment owned by another user."""
+    client, sessions, _storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "attachment-owner-detach@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Attachment detach authorization organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+    project_id = _create_construction_project(client, owner_token, organization_id)
+
+    uploaded = upload(client, owner_token, organization_id=organization_id)
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+    attachment_id = attached.json()["attachment_id"]
+
+    reader_email = "attachment-reader-detach@example.com"
+    reader_token = verified_user_factory(client, reader_email)
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        assert reader is not None
+        db.add(Membership(
+            user_id=reader.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, reader_email, organization_id)
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+
+    denied = client.delete(
+        f"/api/v1/me/files/{object_id}/attachments/{attachment_id}",
+        headers=reader_headers,
+    )
+    assert denied.status_code == 404
+
+    # The denied request must not remove the shared attachment or the object.
+    listing = client.get(
+        f"/api/v1/organizations/{organization_id}/construction/projects/{project_id}/attachments",
+        headers=owner_headers,
+    )
+    assert listing.status_code == 200, listing.text
+    assert [item["attachment_id"] for item in listing.json()] == [attachment_id]
+    owner_download = client.get(
+        f"/api/v1/me/files/{object_id}/content", headers=owner_headers
+    )
+    assert owner_download.status_code == 200
+    assert owner_download.content == PDF
+
+def test_non_owner_cannot_delete_shared_project_attachment_object(
+    file_client, verified_user_factory
+):
+    """A project reader cannot delete the owner's stored object."""
+    client, sessions, storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "attachment-delete-owner@example.com"
+    reader_email = "attachment-delete-reader@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    reader_token = verified_user_factory(client, reader_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Shared attachment deletion organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        assert reader is not None
+        db.add(Membership(
+            user_id=reader.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, reader_email, organization_id)
+
+    project_id = _create_construction_project(client, owner_token, organization_id)
+    uploaded = upload(client, owner_token, organization_id=organization_id)
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+
+    with sessions() as db:
+        stored = db.scalar(select(StoredObject).where(StoredObject.id == object_id))
+        assert stored is not None
+        object_key = stored.object_key
+
+    denied = client.delete(f"/api/v1/me/files/{object_id}", headers=reader_headers)
+    assert denied.status_code == 404
+
+    assert storage.exists(object_key)
+    owner_download = client.get(
+        f"/api/v1/me/files/{object_id}/content", headers=owner_headers
+    )
+    assert owner_download.status_code == 200
+    assert owner_download.content == PDF
