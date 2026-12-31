@@ -212,3 +212,11 @@ No PR was merged, no production migration or deployment was performed, no live H
 - Master migration baseline remains documented as 0034. PR #69 and PR #83–#87 migration/runtime stack remains unmerged and requires a reconciled linear chain. No production migration was run.
 - No PR merge, deployment, live Hatchable change, export/import, secret/provider activation, paid service or domain purchase occurred. Definition of Done remains NOT SATISFIED.
 
+## 2026-12-31 current-head verification
+
+- Reconfirmed default branch `master` at `11ad7da84e73126a450cb0d194e4859b90263a4a`. The master Alembic directory contains numbered revisions only through `0034_postgres_approval_nonces`; no candidate migration has been applied to master.
+- PR #90's previous head `fb6ce1ae708381d5cb6ae930b995b54087960837` is covered by Run [#52554214496](https://github.com/hijaz7861/global-ai-platform/actions/runs/52554214496), SUCCESS 5/5, with all five jobs independently confirmed.
+- Added `test_non_owner_cannot_delete_shared_project_attachment_object` on PR #90 in commit `1c980e931e8432df20154c65587426cc4923c5bb`. It asserts a separate organization member with active construction entitlement cannot delete the owner's shared object (404), that the stored bytes remain present, and that the owner can still download them.
+- Exact-head workflow Run [#52998045989](https://github.com/hijaz7861/global-ai-platform/actions/runs/52998045989) is currently in progress for `1c980e931e8432df20154c65587426cc4923c5bb`: dependency-audit has passed; PostgreSQL integration and Python 3.11/3.12/3.13 test jobs are still running. No full CI success is claimed yet.
+- PR #90 remains Draft and stacked on PR #87. PR #87 and #90 review submissions and inline review threads are empty; no owner approval is inferred. PR #89 remains Draft and unmerged.
+- No PR merge, production deployment/migration, Hatchable modification or export/import, secret/provider activation, paid service or domain purchase occurred. Definition of Done remains NOT SATISFIED.
