@@ -695,3 +695,60 @@ def test_non_owner_cannot_detach_another_users_project_attachment(
     )
     assert owner_download.status_code == 200
     assert owner_download.content == PDF
+
+def test_non_owner_cannot_delete_shared_project_attachment_object(
+    file_client, verified_user_factory
+):
+    """A project reader cannot delete the owner's stored object."""
+    client, sessions, storage = file_client
+    app.state.file_scanner = CleanScanner()
+    owner_email = "attachment-delete-owner@example.com"
+    reader_email = "attachment-delete-reader@example.com"
+    owner_token = verified_user_factory(client, owner_email)
+    reader_token = verified_user_factory(client, reader_email)
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+
+    organization = client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Shared attachment deletion organization"},
+    )
+    assert organization.status_code == 201, organization.text
+    organization_id = organization.json()["id"]
+    _grant_construction_role(sessions, owner_email, organization_id)
+
+    with sessions() as db:
+        reader = db.scalar(select(User).where(User.email == reader_email))
+        assert reader is not None
+        db.add(Membership(
+            user_id=reader.id, organization_id=organization_id, role="member"
+        ))
+        db.commit()
+    _grant_construction_role(sessions, reader_email, organization_id)
+
+    project_id = _create_construction_project(client, owner_token, organization_id)
+    uploaded = upload(client, owner_token, organization_id=organization_id)
+    assert uploaded.status_code == 201, uploaded.text
+    object_id = uploaded.json()["id"]
+    attached = client.post(
+        f"/api/v1/me/files/{object_id}/attachments",
+        headers=owner_headers,
+        json={"resource_type": "construction_project", "resource_id": project_id},
+    )
+    assert attached.status_code == 201, attached.text
+
+    with sessions() as db:
+        stored = db.scalar(select(StoredObject).where(StoredObject.id == object_id))
+        assert stored is not None
+        object_key = stored.object_key
+
+    denied = client.delete(f"/api/v1/me/files/{object_id}", headers=reader_headers)
+    assert denied.status_code == 404
+
+    assert storage.exists(object_key)
+    owner_download = client.get(
+        f"/api/v1/me/files/{object_id}/content", headers=owner_headers
+    )
+    assert owner_download.status_code == 200
+    assert owner_download.content == PDF
