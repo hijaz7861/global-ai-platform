@@ -230,3 +230,22 @@ No PR was merged, no production migration or deployment was performed, no live H
 - PR #90 remains Draft and stacked on PR #87; no owner review or inline review thread is present. Exact-head CI is not merge authorization.
 - The canonical architecture document remains absent from master; the master migration baseline remains 0034. Candidate migrations and the runtime/security PR stack remain unmerged and require reconciliation.
 - No PR merge, deployment, production migration, Hatchable change/export/import, secret/provider activation, paid service or domain purchase occurred. Definition of Done remains **NOT SATISFIED**.
+
+
+
+## 2027-01-02 scheduled engineering audit — fresh GitHub evidence
+
+- Repository metadata confirms the canonical repository remains public `hijaz7861/global-ai-platform`, default branch `master`. The latest commit returned for master is still `11ad7da84e73126a450cb0d194e4859b90263a4a` (2026-11-20); no newer master commit was returned.
+- The architecture document is still absent from master: default-branch contents lookup returned 404. It remains on Draft PR #89, whose current head is `3723a1559ed1d22bcccf08c637e75576b83b3df7`. This addendum is being committed to that Draft branch only.
+- PR #90 remains Draft/open/unmerged, based on PR #87. Its head `1c980e931e8432df20154c65587426cc4923c5bb` is now verified by exact-head Actions Run [#52998045989](https://github.com/hijaz7861/global-ai-platform/actions/runs/52998045989), completed SUCCESS. The jobs API independently confirms all five jobs succeeded: dependency-audit, postgres-integration, and Python 3.11, 3.12 and 3.13. This supersedes the 2027-01-01 in-progress statement above for this exact SHA.
+- PR #90 review submissions and inline review threads returned empty arrays. PR #87 and PR #89 review submissions and inline review threads also returned empty arrays. Empty review results are not owner approval. PR #90 remains stacked on #87 and must not be merged independently.
+- PR #89, #90, #87, #69, #83–#86, #20, #22 and #23 are still open Draft PRs in the current open-PR search. PR #22 is not merged; PR #23 is not merged. The separate MCP protocol verification for PR #20 remains outstanding.
+- The current master baseline remains migration 0034 as recorded by prior direct tree inspection. Candidate migrations and the stacked PR #83→#87 runtime/security sequence remain unmerged. No single reconciled migration graph has been established or applied to master.
+- No PR was merged, no branch was rebased or retargeted, and no production migration/deployment, live Hatchable modification, export/import, secret/provider activation, paid service or domain purchase occurred. Full Definition of Done remains **NOT SATISFIED**.
+
+## Next engineering actions
+
+1. Reconcile migration ancestry and revision identifiers across PR #69 and PR #83–#87 before proposing any integration; preserve a single linear Alembic upgrade path from master 0034 and test both empty-database and upgrade scenarios.
+2. Inspect PR #87 and its parent PR #83–#86 as a complete stacked diff, then obtain exact-head CI and independent owner review for every dependency.
+3. Verify PR #20 using authenticated Streamable HTTP POST requests for `initialize`, `tools/list`, and `tools/call`; do not infer protocol compatibility from a static unit test.
+4. Complete disposable backup/restore and 46-table/object manifest reconciliation rehearsals before any Hatchable transition proposal. Live Hatchable remains untouched.
