@@ -249,3 +249,19 @@ No PR was merged, no production migration or deployment was performed, no live H
 2. Inspect PR #87 and its parent PR #83–#86 as a complete stacked diff, then obtain exact-head CI and independent owner review for every dependency.
 3. Verify PR #20 using authenticated Streamable HTTP POST requests for `initialize`, `tools/list`, and `tools/call`; do not infer protocol compatibility from a static unit test.
 4. Complete disposable backup/restore and 46-table/object manifest reconciliation rehearsals before any Hatchable transition proposal. Live Hatchable remains untouched.
+
+
+
+## 2027-01-02 migration ancestry comparison — concrete divergence found
+
+A direct read of `migrations/versions` on master, PR #69's head branch, and PR #87's head branch establishes:
+
+- Master contains 34 migration files, ending at `0034_postgres_approval_nonces.py`.
+- PR #69 contains 39 migration files, adding 0035–0039.
+- PR #87 contains 52 migration files, adding 0035–0052. Its 0035→0052 revision headers form a linear `down_revision` sequence in the inspected files.
+- PR #69 and PR #87 have byte-identical Git blob IDs for migrations 0036, 0037, 0038 and 0039.
+- **Migration 0035 is not identical across the two branches.** The PR #69 version defines `audit_events.entitlement_id` with a foreign key to `user_role_entitlements.id` (`ON DELETE RESTRICT`) and `actor_user_id` with a foreign key to `users.id` (`ON DELETE SET NULL`). The PR #87 version declares those same columns as non-nullable/nullable strings respectively, but omits both foreign-key constraints. The files have different blob IDs.
+- This is a real schema divergence, not just a filename collision. Before integration, inspect the audit-event write paths, deletion semantics, SQLite batch migration behavior and PostgreSQL constraints, then select one intentional schema contract and add cross-dialect migration tests. Do not simply overwrite one file or combine both 0035 revisions.
+- The PR #87 0036–0039 files match PR #69 exactly, but PR #87 continues with 0040–0052. This makes PR #69's 0035 variant the key reconciliation point before the later chain can be considered canonical.
+
+This is a source-level comparison only. No migration was executed against a database in this run, and no production data or schema was changed.
